@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>De kluis van Rollegem</title>
+<meta name="description" content="Zoektocht met opdrachten in Rollegem en minigames. Verzamel geld en de cijfers van de kluiscode.">
+<!-- Speurder, als je dit leest: je kijkt verder dan het scherm. Het geheime woord is SPEURNEUS. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c3326;--bg2:#124434;--card:#16513e;--ink:#fdf6e3;--mut:#b9d3c6;--gold:#f4c542;--red:#e5484d;--line:#2b6b55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;font-weight:900;background:var(--gold);color:#2a1d00}
+button.sec{background:var(--bg2);color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45}
+input,textarea{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0a2a20;color:var(--ink)}
+.mut{color:var(--mut)}.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:linear-gradient(#0a2c21,#0c3326);padding:12px 16px 14px;border-bottom:2px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto}
+.top h1{font-size:clamp(22px,6vw,32px);flex:1;user-select:none}
+.top h1 span{color:var(--gold)}
+.wallet{text-align:right;font-weight:900;line-height:1.1}
+.wallet b{font-family:Bungee,sans-serif;font-size:26px;color:var(--gold);font-weight:400}
+.codebar{display:flex;gap:8px;align-items:center;max-width:760px;margin:10px auto 0}
+.codebar .lbl{font-size:13px;color:var(--mut);margin-right:4px}
+.dig{width:40px;height:48px;border-radius:10px;display:grid;place-items:center;font:28px Bungee,sans-serif;color:#1b1b1b;background:#3d5d52;border:3px solid #567a6d}
+.dig.off{color:#8fb1a4}
+.bar{height:10px;border-radius:9px;background:#0a2a20;margin:10px auto 0;max-width:760px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .6s}
+#menuBtn{min-height:44px;padding:8px 12px}
+</style>
+<header>
+  <div class="top">
+    <h1 id="logo">De kluis van <span>Rollegem</span></h1>
+    <div class="wallet"><b id="eur">€0</b><div class="small mut">van €25</div></div>
+    <button class="sec" id="menuBtn" aria-label="Menu">Menu</button>
+  </div>
+  <div class="codebar" id="codebar"></div>
+  <div class="bar"><i id="barFill" style="width:0"></i></div>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:16px 16px 80px}
+.hero{background:var(--bg2);border:2px solid var(--line);border-radius:20px;padding:16px;margin-bottom:16px}
+.hero h2{font-size:22px;margin-bottom:6px;color:var(--gold)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chips button{flex:none;background:var(--bg2);color:var(--ink);border:2px solid var(--line);font-weight:700;padding:8px 14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+.card{position:relative;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:18px;padding:14px;min-height:118px;display:flex;flex-direction:column;gap:6px;font-weight:400}
+.card h3{font-size:17px}
+.card .val{position:absolute;top:10px;right:10px;font:16px Bungee,sans-serif;color:var(--gold)}
+.card .cat{font-size:12px;font-weight:900;color:var(--mut)}
+.card .st{margin-top:auto;font-weight:900;font-size:14px}
+.card.ok{background:#1d5f3f;border-color:var(--gold)}
+.card.ok .st{color:var(--gold)}
+.card.chk .st{color:#ffb4a2}
+.card.final{grid-column:1/-1;background:linear-gradient(135deg,#7a1d22,#3b0f12);border-color:var(--red);min-height:130px}
+.card.final h3{font-size:22px}
+.card.final.locked{filter:saturate(.3);opacity:.8}
+.cat-tag{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style>
+<main id="app">
+  <div class="hero"><h2>Laden...</h2></div>
+</main>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:20;display:none;background:rgba(0,0,0,.6);align-items:flex-end;justify-content:center}
+#sheet.open{display:flex}
+.panel{background:var(--bg2);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;border-top:3px solid var(--gold);padding:18px 18px 28px}
+.panel h2{font-size:24px;margin:4px 0 8px;padding-right:48px}
+.x{position:sticky;top:0;float:right;background:var(--bg);color:var(--ink);width:44px;padding:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{margin-top:12px;padding:10px 12px;border-radius:12px;background:#0a2a20;min-height:1em}
+.msg.good{background:#1d5f3f;color:#fff}.msg.bad{background:#5c1d20}
+.thumb{max-width:100%;max-height:240px;border-radius:12px;margin-top:10px;display:block}
+.prog{height:8px;border-radius:8px;background:#0a2a20;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--gold);width:0}
+.pad{width:100%;min-height:200px;border-radius:20px;font:24px Bungee,sans-serif;background:#2d4a40;color:var(--ink);touch-action:manipulation}
+.pad.wait{background:var(--red)}.pad.go{background:#2fbf71;color:#05220f}
+canvas{display:block;width:100%;border-radius:16px;background:#082219;touch-action:none}
+.simon{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.simon button{min-height:110px;border-radius:18px;opacity:.55;transition:opacity .1s,transform .1s}
+.simon button.lit{opacity:1;transform:scale(.96)}
+.wheels{display:flex;gap:10px;justify-content:center;margin:16px 0}
+.wheel{display:flex;flex-direction:column;gap:6px;align-items:center}
+.wheel .dig{width:58px;height:70px;font-size:40px}
+.wheel button{width:58px;padding:0;background:var(--bg);color:var(--ink);border:2px solid var(--line)}
+.shake{animation:sh .4s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.big{font:clamp(28px,8vw,44px) Bungee,sans-serif;color:var(--gold);text-align:center;margin:12px 0}
+pre{white-space:pre-wrap;word-break:break-all;background:#0a2a20;padding:10px;border-radius:10px}
+</style>
+<div id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+<canvas id="confetti" style="position:fixed;inset:0;pointer-events:none;z-index:30;background:none;border-radius:0;width:100%;height:100%;display:none"></canvas>
+
+<script>
+{
+/* =====================================================================
+   INSTELLINGEN - pas hier aan
+   ===================================================================== */
+const CONFIG = {
+  naam: "speurder",              // naam van je neefje, bv. "Lars"
+  van: "je nonkel",              // hoe hij jou noemt
+  kluis: "MTI3NHxyb2xsZWdlbQ==",  // gecodeerde kluiscode (standaard 4721). Maak een nieuwe via index.html#beheer
+  volgorde: [2, 0, 3, 1],        // in welke volgorde de posities onthuld worden (0 = eerste cijfer)
+  drempel: 0.40,                 // hoe zeker de fotoherkenning moet zijn (0-1). Lager = soepeler
+  plaatsen: {                    // NAKIJKEN: zet exacte coördinaten (via #beheer > Mijn locatie, of Google Maps)
+    kerk: { lat: 50.7675, lon: 3.2335, straal: 450 },   // Sint-Antonius Abtkerk, Rollegemplaats
+  },
+};
+
+/* Opdrachten. type: foto | vraag | spel | vrij
+   Antwoorden staan als code (hash) zodat ze niet in de broncode te lezen zijn. Nieuwe hash: #beheer */
+const TASKS = [
+  {id:"selfie", cat:"foto", eur:2, t:"Kerstselfie", d:"Maak een selfie met een kerstboom. Jij en de boom moeten allebei goed in beeld staan.",
+   type:"foto", pos:["a selfie of a person standing next to a christmas tree"], neg:["a christmas tree without any person","a selfie of a person without a christmas tree","a photo of a room","a photo of a street","a screenshot of a phone screen","a dark blurry photo"]},
+  {id:"kerk", cat:"buiten", eur:3, t:"Kerk van Rollegem", d:"Ga naar de Sint-Antonius Abtkerk op de Rollegemplaats en fotografeer de toren. Je moet er echt staan: de app kijkt waar je bent.",
+   type:"foto", gps:"kerk", pos:["a photo of a church with a tower"], neg:["a photo of a house","a photo of a street","a photo of a field","a photo of a room","a screenshot of a phone screen","a selfie of a person"]},
+  {id:"beuk", cat:"buiten", eur:2, t:"De oude boom", d:"Op de Rollegemplaats, vlak bij de kerk, staat een beschermde treurbeuk. Fotografeer hem.",
+   type:"foto", gps:"kerk", pos:["a photo of a large tree","a photo of a big bare tree with hanging branches"], neg:["a photo of a building","a photo of a street","a selfie of a person","a photo of a room","a screenshot of a phone screen"]},
+  {id:"licht", cat:"foto", eur:2, t:"Lichtjesjacht", d:"Fotografeer een huis met kerstverlichting buiten. Het mooiste dat je kunt vinden.",
+   type:"foto", pos:["christmas lights on the outside of a house"], neg:["a house without lights","a christmas tree indoors","a dark street","a photo of a room","a screenshot of a phone screen"]},
+  {id:"dier", cat:"buiten", eur:1, t:"Boerderijdier", d:"Fotografeer een koe, paard, schaap, geit of kip. Rond Rollegem moet dat lukken.",
+   type:"foto", pos:["a photo of a cow","a photo of a horse","a photo of a sheep","a photo of a goat","a photo of a chicken"], neg:["a photo of a dog","a photo of a cat","a photo of an empty field","a selfie of a person","a toy animal","a screenshot of a phone screen"]},
+  {id:"fiets", cat:"foto", eur:1, t:"Tweewieler", d:"Fotografeer een fiets. Je eigen fiets mag ook.",
+   type:"foto", pos:["a photo of a bicycle"], neg:["a photo of a motorcycle","a photo of a car","a photo of a street","a photo of a room","a screenshot of a phone screen"]},
+  {id:"jaar", cat:"buiten", eur:1, t:"Kerkgeheim", d:"In welk jaar werd de huidige kerk van Rollegem gebouwd? Zoek het op of vraag het aan iemand van het dorp.",
+   type:"vraag", ans:["1bvpy2mjfzf"]},
+  {id:"reactie", cat:"spel", eur:2, t:"Bliksemsnel", d:"Tik zodra het vak groen wordt. Drie keer. Gemiddeld sneller dan 400 ms wint.", type:"spel", game:"reactie"},
+  {id:"tik", cat:"spel", eur:1, t:"Tiksprint", d:"Tik 60 keer in 10 seconden.", type:"spel", game:"tik"},
+  {id:"bal", cat:"spel", eur:3, t:"Sneeuwbal", d:"Kantel je gsm en rol de sneeuwbal langs alle sterren. Vermijd de putten. Geen kantelen mogelijk? Sleep dan met je vinger.", type:"spel", game:"bal"},
+  {id:"simon", cat:"spel", eur:2, t:"Geheugen", d:"Onthoud de reeks kleuren en tik ze na. Haal een reeks van 7.", type:"spel", game:"simon"},
+  {id:"reken", cat:"spel", eur:2, t:"Rekenrace", d:"Los 10 sommen op in 45 seconden.", type:"spel", game:"reken"},
+  {id:"raad1", cat:"brein", eur:1, t:"Raadsel", d:"Wat wordt natter naarmate het meer droogt?", type:"vraag", ans:["138okyyzzo"]},
+  {id:"geheim", cat:"brein", eur:2, t:"Geheimschrift", d:"Schuif elke letter één plaats terug in het alfabet: SPMMFHFN", type:"vraag", ans:["2xi72nrsd5"]},
+  {id:"raad2", cat:"brein", eur:1, t:"Steden zonder huizen", d:"Ik heb steden maar geen huizen, bossen maar geen bomen, water maar geen vis. Wat ben ik?", type:"vraag", ans:["fjj112wqz3","u6hd51nny8","2ffko2z4uv9"]},
+  {id:"reeks", cat:"brein", eur:1, t:"Getallenreeks", d:"Welk getal komt hierna? 1 - 1 - 2 - 3 - 5 - 8 - ?", type:"vraag", ans:["6edogsqzv7"]},
+  {id:"interview", cat:"familie", eur:1, t:"Interview", d:"Vraag een volwassene uit je familie: wat deed jij toen je 14 was? Wat was je favoriete muziek? Wat was je grootste blunder? Schrijf het grappigste antwoord op.", type:"vrij", min:40},
+  {id:"bonus", cat:"brein", eur:2, t:"Geheime bonus", d:"Ergens in deze webapp zit een verborgen woord. Echte speurders kijken verder dan het scherm.", type:"vraag", ans:["1uq3vldebc4"]},
+];
+const CATS = {buiten:["Buiten","#5ec27a"], foto:["Foto","#5aa9e6"], spel:["Spel","#f4c542"], brein:["Breinbreker","#c792ea"], familie:["Familie","#ff8a65"]};
+const RAINBOW = [["rood","#e5484d"],["oranje","#f5903d"],["geel","#f4d03f"],["groen","#46c46e"],["blauw","#4a9be8"],["paars","#a46be0"]];
+const POT = 20, FINAL = 5, KEY = "kluis-rollegem-v1";
+
+/* ---------- hulpfuncties ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cyrb = (s, seed = 7) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < s.length; i++) { ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").trim().replace(/^(de|het|een|n) +/, "").replace(/ +/g, "");
+const encCode = c => btoa(c.split("").reverse().join("") + "|rollegem");
+const decCode = e => { try { return atob(e).split("|")[0].split("").reverse().join(""); } catch { return "0000"; } };
+const CODE = decCode(CONFIG.kluis);
+const N = CODE.length;
+const ORDER = (CONFIG.volgorde.length === N ? CONFIG.volgorde : [...Array(N).keys()]);
+
+const bindForm = sel => { const f = $(sel), run = () => f.onsubmit && f.onsubmit({ preventDefault() {} });
+  f.querySelectorAll("button").forEach(b => { b.type = "button"; b.addEventListener("click", run); });
+  f.querySelectorAll("input").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); run(); } })); };
+
+/* ---------- toestand ---------- */
+let S = { done: {}, final: false, seen: false };
+try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.done) S = Object.assign(S, j); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const raw = () => TASKS.reduce((a, t) => a + (S.done[t.id] ? t.eur : 0), 0);
+const earned = () => Math.min(POT, raw());
+const total = () => earned() + (S.final ? FINAL : 0);
+const revealed = () => { const e = earned(); let n = 0; for (let i = 1; i <= N; i++) if (e >= POT * i / N) n = i; return n; };
+
+/* herstelcode: elke opdracht 0/1/2 + eindopdracht, base36 + controleteken */
+function stateCode() {
+  let v = 0n; TASKS.forEach(t => { v = v * 3n + BigInt(S.done[t.id] === "ok" ? 1 : S.done[t.id] === "check" ? 2 : 0); });
+  v = v * 2n + (S.final ? 1n : 0n);
+  const s = v.toString(36).toUpperCase(); const c = ([...s].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 36).toString(36).toUpperCase();
+  return s + c;
+}
+function loadCode(code) {
+  code = code.trim().toUpperCase().replace(/[^0-9A-Z]/g, ""); if (code.length < 2) return false;
+  const s = code.slice(0, -1), c = code.slice(-1);
+  if (([...s].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 36).toString(36).toUpperCase() !== c) return false;
+  let v = 0n; for (const ch of s.toLowerCase()) v = v * 36n + BigInt(parseInt(ch, 36));
+  const fin = v % 2n === 1n; v /= 2n; const done = {};
+  for (let i = TASKS.length - 1; i >= 0; i--) { const d = Number(v % 3n); v /= 3n; if (d) done[TASKS[i].id] = d === 1 ? "ok" : "check"; }
+  if (v !== 0n) return false;
+  S.done = done; S.final = fin; S.seen = true; save(); return true;
+}
+
+/* ---------- kop ---------- */
+function renderHead() {
+  const e = total(); $("#eur").textContent = "€" + e; $("#barFill").style.width = (e / (POT + FINAL) * 100) + "%";
+  const r = revealed();
+  $("#codebar").innerHTML = '<span class="lbl">Kluiscode</span>' + ORDER.map((pos, i) => {
+    const on = i < r, col = RAINBOW[pos % 6][1];
+    return `<span class="dig ${on ? "" : "off"}" style="${on ? `background:${col};border-color:${col}` : ""}">${on ? CODE[pos] : "?"}</span>`;
+  }).join("");
+}
+
+/* ---------- hoofdscherm ---------- */
+let filter = "alle";
+function renderHome() {
+  renderHead();
+  const e = earned(), r = revealed();
+  const next = r < N ? `Nog €${Math.ceil(POT * (r + 1) / N) - e} tot het volgende cijfer van de kluiscode.` : "Je hebt alle cijfers. De eindopdracht wacht.";
+  const list = TASKS.filter(t => filter === "alle" || t.cat === filter);
+  $("#app").innerHTML = `
+    <div class="hero"><h2>${e >= POT ? "Pot vol!" : "Verzamel €" + POT}</h2>
+      <p style="margin:0">${e >= POT ? "Je hebt €20 verdiend. Open nu de kluis voor de laatste €5." : `Kies zelf welke opdrachten je doet. Elke opdracht levert geld op, en bij elke €${POT / N} krijg je een cijfer van de kluiscode. ${next}`}</p></div>
+    <div class="chips" role="group" aria-label="Filter">${[["alle", "Alle"], ...Object.entries(CATS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+    <div class="grid">
+      ${list.map(t => { const st = S.done[t.id]; return `<button class="card ${st === "ok" ? "ok" : st === "check" ? "chk" : ""}" data-t="${t.id}">
+        <span class="val">€${t.eur}</span><span class="cat"><span class="cat-tag" style="background:${CATS[t.cat][1]}"></span>${CATS[t.cat][0]}</span>
+        <h3>${esc(t.t)}</h3><span class="st">${st === "ok" ? "✓ Gedaan" : st === "check" ? "✓ Te tonen aan " + esc(CONFIG.van) : "Open"}</span></button>`; }).join("")}
+      <button class="card final ${e >= POT ? "" : "locked"}" data-final="1"><span class="val">€${FINAL}</span><span class="cat">Eindopdracht</span>
+        <h3>Open de kluis</h3><span class="st">${S.final ? "✓ Kluis open" : e >= POT ? "Ontgrendeld" : "Op slot tot €" + POT}</span></button>
+    </div>`;
+  $("#app").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; renderHome(); });
+  $("#app").querySelectorAll("[data-t]").forEach(b => b.onclick = () => openTask(TASKS.find(t => t.id === b.dataset.t)));
+  $("#app").querySelector("[data-final]").onclick = openFinal;
+}
+
+/* ---------- sheet ---------- */
+let cleanups = [];
+function openSheet(html) {
+  closeSheet(true); $("#panel").innerHTML = `<button class="x sec" id="xBtn" aria-label="Sluiten">✕</button>` + html;
+  $("#sheet").classList.add("open"); $("#xBtn").onclick = () => closeSheet(); $("#panel").scrollTop = 0;
+}
+function closeSheet(silent) { cleanups.forEach(f => { try { f(); } catch {} }); cleanups = []; $("#sheet").classList.remove("open"); if (!silent) renderHome(); }
+$("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
+
+function win(t, status = "ok") {
+  const before = revealed(), first = !S.done[t.id];
+  S.done[t.id] = status; save(); renderHead();
+  const m = $("#tmsg"); const full = raw() - (first ? t.eur : 0) >= POT;
+  if (m) { m.className = "msg good"; m.innerHTML = `<b>Gelukt!</b> ${full ? "De pot zat al vol, maar goed gedaan." : `+€${t.eur}.`} ${revealed() > before ? "<br><b>Nieuw cijfer van de kluiscode!</b> Kijk bovenaan." : ""}`; }
+  if (revealed() > before || earned() >= POT) confetti();
+  const b = $("#tdone"); if (b) b.hidden = false;
+}
+
+function openTask(t) {
+  const st = S.done[t.id];
+  openSheet(`<p class="small mut" style="margin:0"><span class="cat-tag" style="background:${CATS[t.cat][1]}"></span>${CATS[t.cat][0]} · €${t.eur}</p>
+    <h2>${esc(t.t)}</h2><p>${esc(t.d)}</p><div id="tbody"></div>
+    <div class="msg ${st ? "good" : ""}" id="tmsg">${st === "ok" ? "Deze opdracht heb je al gedaan." : st === "check" ? "Bewaard om te tonen aan " + esc(CONFIG.van) + ". Je mag het nog eens proberen." : ""}</div>
+    <div class="row"><button id="tdone" hidden>Terug naar de opdrachten</button></div>`);
+  $("#tdone").onclick = () => closeSheet();
+  const b = $("#tbody");
+  if (t.type === "vraag") taskVraag(t, b); else if (t.type === "vrij") taskVrij(t, b); else if (t.type === "foto") taskFoto(t, b); else GAMES[t.game](b, () => win(t));
+}
+
+function taskVraag(t, b) {
+  let tries = 0;
+  b.innerHTML = `<div id="qf"><input id="qa" autocomplete="off" placeholder="Jouw antwoord"><div class="row"><button>Controleer</button></div></div>`;
+  $("#qf").onsubmit = e => { e.preventDefault(); const v = norm($("#qa").value); if (!v) return;
+    if (t.ans.includes(cyrb(v))) win(t); else { tries++; const m = $("#tmsg"); m.className = "msg bad"; m.textContent = tries < 3 ? "Nog niet juist. Probeer opnieuw." : "Nog niet juist. Tip: let op schrijfwijze, één woord of getal is genoeg."; $("#qa").classList.add("shake"); setTimeout(() => $("#qa")?.classList.remove("shake"), 450); } };
+  bindForm("#qf");
+}
+function taskVrij(t, b) {
+  b.innerHTML = `<textarea id="va" rows="5" placeholder="Schrijf hier..."></textarea><div class="row"><button id="vb">Klaar</button></div>`;
+  $("#vb").onclick = () => { const v = $("#va").value.trim(); if (v.length < t.min) { const m = $("#tmsg"); m.className = "msg bad"; m.textContent = "Iets meer schrijven, minstens een paar zinnen."; return; } S.notes = S.notes || {}; S.notes[t.id] = v.slice(0, 500); win(t, "ok"); };
+}
+
+/* ---------- fotoherkenning (CLIP, draait in de browser) ---------- */
+let clf = null, clfLoading = null;
+function loadModel(onProg) {
+  if (clf) return Promise.resolve(clf);
+  if (!clfLoading) clfLoading = (async () => {
+    const T = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+    T.env.allowLocalModels = false;
+    const files = {};
+    clf = await T.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32", {
+      progress_callback: p => { if (p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total]; const v = Object.values(files); const l = v.reduce((a, x) => a + x[0], 0), tt = v.reduce((a, x) => a + x[1], 0); window.__prog && window.__prog(l, tt); } }
+    });
+    return clf;
+  })().catch(e => { clfLoading = null; throw e; });
+  window.__prog = onProg; return clfLoading;
+}
+async function classify(file, pos, neg) {
+  const url = URL.createObjectURL(file);
+  try { const out = await clf(url, [...pos, ...neg], { hypothesis_template: "{}" }); const ps = out.filter(o => pos.includes(o.label)).reduce((a, o) => a + o.score, 0); return { ok: pos.includes(out[0].label) || ps >= CONFIG.drempel, score: ps, top: out[0].label }; }
+  finally { URL.revokeObjectURL(url); }
+}
+const dist = (a, b, c, d) => { const R = 6371000, r = x => x * Math.PI / 180, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const where = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error("geen gps")); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); });
+
+function taskFoto(t, b) {
+  let fails = 0;
+  b.innerHTML = `<p class="small mut">Tip: neem de foto eerst met je camera-app, dan blijft hij in je galerij bewaard. Kies hem daarna hier.${t.gps ? " Zet je locatie aan: de app controleert of je ter plaatse bent." : ""}</p>
+    <input type="file" id="fi" accept="image/*" hidden><div class="row"><button id="fb">Kies of maak foto</button><button class="sec" id="fr" hidden>Herkent het niet? Toon het later aan ${esc(CONFIG.van)}</button></div>
+    <img class="thumb" id="ft" hidden alt="Jouw foto"><div class="prog" id="fp" hidden><i></i></div>`;
+  $("#fb").onclick = () => $("#fi").click();
+  $("#fr").onclick = () => { win(t, "check"); $("#tmsg").innerHTML = `Bewaard. Toon deze foto later aan ${esc(CONFIG.van)}. Het geld telt al mee.`; };
+  $("#fi").onchange = async () => {
+    const f = $("#fi").files[0]; if (!f) return; const m = $("#tmsg");
+    const img = $("#ft"); img.src = URL.createObjectURL(f); img.hidden = false; $("#fb").disabled = true;
+    const fail = txt => { fails++; m.className = "msg bad"; m.textContent = txt; $("#fb").disabled = false; $("#fb").textContent = "Nieuwe foto"; if (fails >= 1) $("#fr").hidden = false; };
+    try {
+      if (t.gps) {
+        m.className = "msg"; m.textContent = "Locatie controleren...";
+        const P = CONFIG.plaatsen[t.gps]; let c;
+        try { c = await where(); } catch { return fail("Ik kan je locatie niet lezen. Zet locatie aan voor deze website en probeer opnieuw."); }
+        const d = dist(c.latitude, c.longitude, P.lat, P.lon);
+        if (d > P.straal + Math.min(c.accuracy || 0, 100)) return fail(`Je bent nog ${Math.round(d)} m van de plek. Ga dichterbij en probeer opnieuw.`);
+      }
+      m.className = "msg";
+      if (!clf) { m.textContent = "De herkenning wordt geladen (eenmalig ca. 90 MB, best via wifi)..."; $("#fp").hidden = false; await loadModel((l, tt) => { const i = $("#fp i"); if (i) i.style.width = (l / tt * 100) + "%"; m.textContent = `Herkenning laden: ${Math.round(l / 1e6)} van ${Math.round(tt / 1e6)} MB`; }); $("#fp").hidden = true; }
+      m.textContent = "Even kijken wat er op je foto staat...";
+      const r = await classify(f, t.pos, t.neg);
+      if (r.ok) win(t); else fail("Ik herken het niet goed. Probeer een duidelijkere foto, van dichterbij en met meer licht.");
+    } catch (e) { fail("Er ging iets mis met de herkenning (" + (e.message || e) + "). Probeer opnieuw of laat het later zien."); }
+  };
+}
+
+/* ---------- minigames ---------- */
+const GAMES = {
+  reactie(el, ok) {
+    let tries = [], st = "idle", t0, to;
+    el.innerHTML = `<button class="pad" id="rp">Tik om te starten</button>`;
+    const p = $("#rp"); cleanups.push(() => clearTimeout(to));
+    p.onpointerdown = () => {
+      if (st === "idle") { st = "wait"; p.className = "pad wait"; p.textContent = "Wacht..."; to = setTimeout(() => { st = "go"; p.className = "pad go"; p.textContent = "NU!"; t0 = performance.now(); }, 1200 + Math.random() * 2600); }
+      else if (st === "wait") { clearTimeout(to); st = "idle"; p.className = "pad"; p.textContent = "Te vroeg! Tik opnieuw"; }
+      else if (st === "go") { const ms = Math.round(performance.now() - t0); tries.push(ms); st = "idle"; p.className = "pad";
+        if (tries.length < 3) p.textContent = `${ms} ms - tik voor poging ${tries.length + 1}`;
+        else { const avg = Math.round(tries.reduce((a, b) => a + b) / 3); if (avg < 400) { p.textContent = `Gemiddeld ${avg} ms`; st = "done"; ok(); } else { p.textContent = `Gemiddeld ${avg} ms - opnieuw`; tries = []; } } }
+    };
+  },
+  tik(el, ok) {
+    let n = 0, run = false, iv, end;
+    el.innerHTML = `<div class="big" id="tc">0</div><button class="pad" id="tp">Start</button>`;
+    const p = $("#tp"), c = $("#tc"); cleanups.push(() => clearInterval(iv));
+    p.onpointerdown = () => {
+      if (!run && p.dataset.lock !== "1") { run = true; n = 0; end = performance.now() + 10000; p.textContent = "TIK TIK TIK";
+        iv = setInterval(() => { const left = Math.max(0, (end - performance.now()) / 1000); p.textContent = left.toFixed(1) + " s";
+          if (left <= 0) { clearInterval(iv); run = false; if (n >= 60) { p.textContent = `${n} tikken!`; p.dataset.lock = "1"; ok(); } else p.textContent = `${n} tikken - opnieuw`; } }, 50);
+      } else if (run) c.textContent = ++n;
+    };
+  },
+  simon(el, ok) {
+    const cols = ["#e5484d", "#46c46e", "#4a9be8", "#f4d03f"]; let seq = [], inp = [], busy = true, tm = [];
+    el.innerHTML = `<p class="small mut" id="sl">Reeks: 0 van 7</p><div class="simon">${cols.map((c, i) => `<button data-i="${i}" style="background:${c}" aria-label="Kleur ${i + 1}"></button>`).join("")}</div><div class="row"><button id="ss">Start</button></div>`;
+    const pads = [...el.querySelectorAll(".simon button")]; cleanups.push(() => tm.forEach(clearTimeout));
+    const flash = (i, d = 380) => { pads[i].classList.add("lit"); tm.push(setTimeout(() => pads[i].classList.remove("lit"), d)); };
+    const play = () => { busy = true; inp = []; $("#sl").textContent = `Reeks: ${seq.length} van 7`; seq.forEach((v, k) => tm.push(setTimeout(() => flash(v), 650 * k + 500))); tm.push(setTimeout(() => busy = false, 650 * seq.length + 500)); };
+    const start = () => { seq = [0, 0, 0].map(() => Math.floor(Math.random() * 4)); play(); };
+    $("#ss").onclick = () => { $("#ss").hidden = true; start(); };
+    pads.forEach(p => p.onpointerdown = () => { if (busy) return; const i = +p.dataset.i; flash(i, 200); inp.push(i);
+      if (seq[inp.length - 1] !== i) { busy = true; $("#sl").textContent = "Fout! Opnieuw vanaf 3."; tm.push(setTimeout(start, 1200)); return; }
+      if (inp.length === seq.length) { if (seq.length >= 7) { busy = true; $("#sl").textContent = "Reeks van 7 gehaald!"; ok(); } else { seq.push(Math.floor(Math.random() * 4)); busy = true; tm.push(setTimeout(play, 600)); } } });
+  },
+  reken(el, ok) {
+    let q, good = 0, end, iv, run = false;
+    el.innerHTML = `<div class="big" id="rq">Klaar?</div><div id="rf"><input id="ri" inputmode="numeric" autocomplete="off" disabled placeholder="Antwoord"><div class="row"><button id="rb">Start</button><span class="mut" id="rt" style="align-self:center"></span></div></div>`;
+    cleanups.push(() => clearInterval(iv));
+    const nq = () => { const k = Math.floor(Math.random() * 3); let a, b, s;
+      if (k === 0) { a = 10 + Math.floor(Math.random() * 80); b = 10 + Math.floor(Math.random() * 80); q = a + b; s = "+"; }
+      else if (k === 1) { a = 30 + Math.floor(Math.random() * 70); b = 5 + Math.floor(Math.random() * 25); q = a - b; s = "-"; }
+      else { a = 2 + Math.floor(Math.random() * 11); b = 2 + Math.floor(Math.random() * 11); q = a * b; s = "×"; }
+      $("#rq").textContent = `${a} ${s} ${b}`; $("#ri").value = ""; $("#ri").focus(); };
+    $("#rf").onsubmit = e => { e.preventDefault();
+      if (!run) { run = true; good = 0; end = performance.now() + 45000; $("#ri").disabled = false; $("#rb").textContent = "OK"; nq();
+        iv = setInterval(() => { const l = (end - performance.now()) / 1000; $("#rt").textContent = `${good}/10 · ${Math.max(0, l).toFixed(0)} s`;
+          if (l <= 0) { clearInterval(iv); run = false; $("#ri").disabled = true; $("#rb").textContent = "Opnieuw"; $("#rq").textContent = "Tijd op!"; } }, 200); return; }
+      if (+$("#ri").value === q) { good++; if (good >= 10) { clearInterval(iv); run = false; $("#rq").textContent = "10 op 10!"; $("#ri").disabled = true; $("#rb").hidden = true; ok(); return; } nq(); }
+      else { $("#ri").classList.add("shake"); setTimeout(() => $("#ri")?.classList.remove("shake"), 450); $("#ri").value = ""; }
+    };
+  bindForm("#rf");
+  },
+  bal(el, ok) {
+    el.innerHTML = `<canvas id="bc" height="360"></canvas><div class="row"><button id="bs">Start</button><span class="mut" id="bt" style="align-self:center"></span></div>`;
+    const cv = $("#bc"), g = cv.getContext("2d"); let W, H, ball, stars, holes, ax = 0, ay = 0, touch = null, raf, end, run = false, got;
+    const size = () => { W = cv.width = cv.clientWidth * devicePixelRatio; H = cv.height = 360 * devicePixelRatio; cv.style.height = "360px"; };
+    size();
+    const rnd = (m) => ({ x: m + Math.random() * (W - 2 * m), y: m + Math.random() * (H - 2 * m) });
+    const setup = () => { const u = devicePixelRatio; ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14 * u }; holes = [0, 1, 2].map(() => { let p; do { p = rnd(40 * u); } while (Math.hypot(p.x - W / 2, p.y - H / 2) < 80 * u); return { ...p, r: 20 * u }; });
+      stars = []; while (stars.length < 6) { const p = rnd(30 * u); if (holes.every(h => Math.hypot(h.x - p.x, h.y - p.y) > 60 * u)) stars.push({ ...p, r: 13 * u }); } got = 0; };
+    const ori = e => { ax = (e.gamma || 0) / 25; ay = (e.beta || 0) / 25 - 0.4; };
+    const tp = e => { const r = cv.getBoundingClientRect(); touch = { x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio }; };
+    cv.addEventListener("pointerdown", tp); cv.addEventListener("pointermove", e => touch && tp(e)); const up = () => touch = null; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+    cleanups.push(() => { cancelAnimationFrame(raf); removeEventListener("deviceorientation", ori); });
+    const star = (x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fillStyle = "#f4c542"; g.fill(); };
+    const step = () => {
+      const u = devicePixelRatio; let fx = ax, fy = ay;
+      if (touch) { fx = (touch.x - ball.x) / (60 * u); fy = (touch.y - ball.y) / (60 * u); }
+      ball.vx = (ball.vx + Math.max(-1.5, Math.min(1.5, fx)) * 0.6 * u) * 0.96; ball.vy = (ball.vy + Math.max(-1.5, Math.min(1.5, fy)) * 0.6 * u) * 0.96;
+      ball.x += ball.vx; ball.y += ball.vy;
+      if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -.5; } if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx *= -.5; }
+      if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -.5; } if (ball.y > H - ball.r) { ball.y = H - ball.r; ball.vy *= -.5; }
+      for (const h of holes) if (Math.hypot(h.x - ball.x, h.y - ball.y) < h.r) { ball.x = W / 2; ball.y = H / 2; ball.vx = ball.vy = 0; end -= 3000; }
+      stars = stars.filter(s => { if (Math.hypot(s.x - ball.x, s.y - ball.y) < s.r + ball.r) { got++; return false; } return true; });
+      g.clearRect(0, 0, W, H);
+      holes.forEach(h => { g.beginPath(); g.arc(h.x, h.y, h.r, 0, 7); g.fillStyle = "#000"; g.fill(); g.strokeStyle = "#e5484d"; g.lineWidth = 3 * u; g.stroke(); });
+      stars.forEach(s => star(s.x, s.y, s.r));
+      g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fillStyle = "#fdf6e3"; g.fill();
+      const left = (end - performance.now()) / 1000; $("#bt").textContent = `${got}/6 sterren · ${Math.max(0, left).toFixed(0)} s`;
+      if (got >= 6) { run = false; $("#bt").textContent = "Alle sterren!"; $("#bs").hidden = true; ok(); return; }
+      if (left <= 0) { run = false; $("#bt").textContent = `Tijd op: ${got}/6`; $("#bs").hidden = false; $("#bs").textContent = "Opnieuw"; return; }
+      raf = requestAnimationFrame(step);
+    };
+    setup(); step(); cancelAnimationFrame(raf); $("#bt").textContent = "6 sterren in 35 seconden";
+    $("#bs").onclick = async () => {
+      try { if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
+      removeEventListener("deviceorientation", ori); addEventListener("deviceorientation", ori);
+      size(); setup(); end = performance.now() + 35000; run = true; $("#bs").hidden = true; cancelAnimationFrame(raf); step();
+    };
+  },
+};
+
+/* ---------- eindopdracht ---------- */
+function openFinal() {
+  if (earned() < POT) { openSheet(`<h2>Op slot</h2><p>De kluis gaat pas open als je €${POT} verzameld hebt. Je hebt nu €${earned()}.</p>`); return; }
+  const cols = [...Array(N).keys()].map(i => RAINBOW[i % 6]);
+  const val = Array(N).fill(0); let tries = 0;
+  openSheet(`<h2>Open de kluis</h2>
+    <p>Je hebt alle cijfers, maar ze staan door elkaar. De kluis gaat alleen open in de juiste volgorde.</p>
+    <p><i>Na de regen komt de zon, en ertussen hangt de weg. Begin waar het warm is, eindig waar het koel wordt.</i></p>
+    <div class="wheels" id="wh">${cols.map((c, i) => `<div class="wheel"><button data-u="${i}" aria-label="Hoger">▲</button><span class="dig" id="w${i}" style="background:#24453a;border-color:#567a6d;color:var(--ink)">0</span><button data-d="${i}" aria-label="Lager">▼</button></div>`).join("")}</div>
+    <div class="row"><button id="fo">Open de kluis</button></div><div class="msg" id="tmsg"></div>`);
+  const show = () => val.forEach((v, i) => $("#w" + i).textContent = v);
+  $("#wh").querySelectorAll("[data-u]").forEach(b => b.onclick = () => { val[b.dataset.u] = (val[b.dataset.u] + 1) % 10; show(); });
+  $("#wh").querySelectorAll("[data-d]").forEach(b => b.onclick = () => { val[b.dataset.d] = (val[b.dataset.d] + 9) % 10; show(); });
+  $("#fo").onclick = () => {
+    if (val.join("") === CODE) {
+      S.final = true; save(); renderHead(); confetti(true);
+      $("#panel").innerHTML = `<button class="x sec" id="xBtn" aria-label="Sluiten">✕</button><h2>De kluis is open!</h2>
+        <div class="big">€${POT + FINAL}</div><p>Proficiat, ${esc(CONFIG.naam)}! Je hebt alles verzameld.</p>
+        <p>De echte kist van ${esc(CONFIG.van)} gaat open met dezelfde code: <b style="font-size:22px;color:var(--gold)">${CODE}</b></p>
+        <p class="mut small">Ga ermee naar ${esc(CONFIG.van)}${Object.values(S.done).includes("check") ? " en vergeet je foto's niet om te tonen" : ""}.</p>`;
+      $("#xBtn").onclick = () => closeSheet();
+    } else {
+      tries++; $("#wh").classList.add("shake"); setTimeout(() => $("#wh")?.classList.remove("shake"), 450);
+      const m = $("#tmsg"); m.className = "msg bad";
+      m.textContent = tries < 3 ? "Klik. De kluis blijft dicht." : "Tip: de kleuren van de cijfers bovenaan. Rood eerst, dan " + cols.slice(1).map(c => c[0]).join(", ") + ".";
+    }
+  };
+}
+
+/* ---------- menu, intro, herstel ---------- */
+function openMenu() {
+  const checks = TASKS.filter(t => S.done[t.id] === "check").map(t => t.t);
+  openSheet(`<h2>Menu</h2>
+    <h3 style="font-size:16px;margin-top:10px">Jouw herstelcode</h3>
+    <p class="small mut">Schrijf deze code op of maak een screenshot. Ben je je voortgang kwijt (andere gsm, browser gewist), dan zet je hem hiermee terug.</p>
+    <div class="big" style="font-size:24px;word-break:break-all" id="hc">${stateCode()}</div>
+    <div class="row"><button class="sec" id="cp">Kopieer</button></div>
+    <h3 style="font-size:16px;margin-top:16px">Voortgang terugzetten</h3>
+    <div id="rf"><input id="ri" placeholder="Herstelcode" autocomplete="off"><div class="row"><button>Terugzetten</button></div></div>
+    ${checks.length ? `<h3 style="font-size:16px;margin-top:16px">Te tonen aan ${esc(CONFIG.van)}</h3><p>${checks.map(esc).join(", ")}</p>` : ""}
+    <div class="msg" id="tmsg"></div><div class="row"><button class="sec" id="ib">Uitleg opnieuw tonen</button></div>`);
+  $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(stateCode()); $("#tmsg").textContent = "Gekopieerd."; } catch { $("#tmsg").textContent = "Kopiëren lukt niet, schrijf de code over."; } };
+  $("#rf").onsubmit = e => { e.preventDefault(); const m = $("#tmsg"); if (loadCode($("#ri").value)) { m.className = "msg good"; m.textContent = "Voortgang teruggezet."; renderHead(); $("#hc").textContent = stateCode(); } else { m.className = "msg bad"; m.textContent = "Deze code klopt niet."; } };
+  bindForm("#rf");
+  $("#ib").onclick = openIntro;
+}
+function openIntro() {
+  openSheet(`<h2>Hallo ${esc(CONFIG.naam)}!</h2>
+    <p>${esc(CONFIG.van[0].toUpperCase() + CONFIG.van.slice(1))} heeft een kist met geld verstopt achter een cijferslot. Jij moet de code kraken.</p>
+    <p><b>Zo werkt het:</b></p>
+    <p>Kies zelf welke opdrachten je doet: buiten in Rollegem, foto's, spelletjes, breinbrekers of iets met familie. Elke opdracht levert €1 tot €3 op. Bij elke €${POT / N} krijg je één cijfer van de kluiscode.</p>
+    <p>Heb je €${POT}? Dan open je de kluis in de eindopdracht voor de laatste €${FINAL}. Samen €${POT + FINAL}.</p>
+    <p class="small mut">Je foto's blijven op je eigen gsm. De app kijkt alleen wat erop staat. Ga niet alleen in het donker op pad en let op het verkeer.</p>
+    <div class="row"><button id="go">Start de zoektocht</button></div>`);
+  $("#go").onclick = () => { S.seen = true; save(); closeSheet(); };
+}
+$("#menuBtn").onclick = openMenu;
+let taps = 0, tapT; $("#logo").onclick = () => { taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 1500); if (taps >= 7) { taps = 0; openSheet(`<h2>Gevonden!</h2><p>Echte speurders klikken overal op. Het geheime woord is <b>SPEURNEUS</b>.</p>`); } };
+
+/* ---------- beheer (voor de gever): index.html#beheer ---------- */
+function openBeheer() {
+  openSheet(`<h2>Beheer</h2><p class="small mut">Alleen voor de maker. Hiermee maak je codes voor de instellingen bovenaan in het bestand.</p>
+    <h3 style="font-size:16px">Antwoord-hash</h3><input id="bh" placeholder="Antwoord"><pre id="bho"></pre>
+    <h3 style="font-size:16px">Kluiscode coderen</h3><input id="bk" inputmode="numeric" placeholder="bv. 4721"><pre id="bko"></pre>
+    <h3 style="font-size:16px">Mijn locatie</h3><button class="sec" id="bl">Toon mijn locatie</button><pre id="blo"></pre>
+    <h3 style="font-size:16px">Fototest</h3><input id="bt" placeholder="Engelse beschrijving, bv. a photo of a church"><input type="file" id="bf" accept="image/*" style="margin-top:8px"><pre id="bfo"></pre>
+    <h3 style="font-size:16px">Voortgang</h3><p class="small">Huidige kluiscode: ${CODE} · herstelcode: ${stateCode()}</p><button class="sec" id="br">Alles wissen op dit toestel</button>`);
+  $("#bh").oninput = e => { const n = norm(e.target.value); $("#bho").textContent = n ? `genormaliseerd: ${n}\nhash: "${cyrb(n)}"` : ""; };
+  $("#bk").oninput = e => { const v = e.target.value.replace(/\D/g, ""); $("#bko").textContent = v ? `kluis: "${encCode(v)}"` : ""; };
+  $("#bl").onclick = async () => { $("#blo").textContent = "Zoeken..."; try { const c = await where(); $("#blo").textContent = `lat: ${c.latitude.toFixed(5)}, lon: ${c.longitude.toFixed(5)}\nnauwkeurigheid: ${Math.round(c.accuracy)} m\nafstand tot kerk: ${Math.round(dist(c.latitude, c.longitude, CONFIG.plaatsen.kerk.lat, CONFIG.plaatsen.kerk.lon))} m`; } catch (e) { $("#blo").textContent = "Geen locatie: " + (e.message || e); } };
+  $("#bf").onchange = async () => { const f = $("#bf").files[0]; if (!f) return; const lbl = $("#bt").value.trim() || "a photo of a church"; const o = $("#bfo");
+    try { o.textContent = "Model laden..."; await loadModel((l, t) => o.textContent = `Laden ${Math.round(l / 1e6)}/${Math.round(t / 1e6)} MB`); o.textContent = "Analyseren...";
+      const r = await classify(f, [lbl], ["a photo of a room", "a photo of a street", "a selfie of a person", "a screenshot of a phone screen"]); o.textContent = `score: ${r.score.toFixed(2)} (drempel ${CONFIG.drempel})\nbeste label: ${r.top}\nresultaat: ${r.ok ? "GOED" : "NIET HERKEND"}`; }
+    catch (e) { o.textContent = "Fout: " + (e.message || e); } };
+  $("#br").onclick = () => { if ($("#br").dataset.c) { S = { done: {}, final: false, seen: false }; save(); location.hash = ""; location.reload(); } else { $("#br").dataset.c = 1; $("#br").textContent = "Zeker? Tik nogmaals"; } };
+}
+
+/* ---------- confetti ---------- */
+function confetti(big) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = $("#confetti"), x = c.getContext("2d"); c.style.display = "block"; c.width = innerWidth; c.height = innerHeight;
+  const cols = ["#f4c542", "#e5484d", "#46c46e", "#4a9be8", "#fdf6e3"];
+  const ps = Array.from({ length: big ? 220 : 110 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 5 + Math.random() * 7, c: cols[Math.floor(Math.random() * 5)], a: Math.random() * 6 }));
+  const t0 = performance.now();
+  const f = () => { x.clearRect(0, 0, c.width, c.height); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.a += .1; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+    if (performance.now() - t0 < 3500) requestAnimationFrame(f); else { x.clearRect(0, 0, c.width, c.height); c.style.display = "none"; } };
+  f();
+}
+
+/* ---------- start ---------- */
+renderHome();
+if (location.hash === "#beheer") openBeheer(); else if (!S.seen) openIntro();
+addEventListener("hashchange", () => { if (location.hash === "#beheer") openBeheer(); });
+}
+</script>
+</body>
+</html>
