@@ -18,8 +18,10 @@ button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 1
 button.sec{background:var(--bg2);color:var(--ink);border:2px solid var(--line)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.45}
-input,textarea{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0a2a20;color:var(--ink)}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0a2a20;color:var(--ink)}
 .mut{color:var(--mut)}
+input[type=checkbox]{width:22px;height:22px;padding:0;flex:none;accent-color:var(--gold)}
+.chk{display:flex;gap:10px;align-items:center;min-height:38px}
 [hidden]{display:none!important}.small{font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -167,6 +169,7 @@ const TASKS = [
   {id:"kort", cat:"brein", eur:1, t:"Woordgrap", d:"Welk woord wordt korter als je er twee letters aan toevoegt?", type:"vraag", ans:["vxvp4kg3c6"]},
   {id:"bonus", cat:"brein", eur:2, t:"Geheime bonus", d:"Ergens in deze webapp zit een verborgen woord. Echte speurders kijken verder dan het scherm.", type:"vraag", ans:["1uq3vldebc4"]},
 ];
+const LOCS = { rollegem: ["Rollegem", ["kerk", "beuk", "jaar"]], terelst: ["park Ter Elst (Waregem)", ["bank", "knuffel", "ronde", "kunst"]] };
 const CATS = {buiten:["Buiten","#5ec27a"], foto:["Foto","#5aa9e6"], spel:["Spel","#f4c542"], brein:["Breinbreker","#c792ea"]};
 const RAINBOW = [["rood","#e5484d"],["oranje","#f5903d"],["geel","#f4d03f"],["groen","#46c46e"],["blauw","#4a9be8"],["paars","#a46be0"]];
 const encCode = c => btoa(c.split("").reverse().join("") + "|rollegem");
@@ -175,9 +178,18 @@ const KEY = "kluis-rollegem-v1", CFGKEY = "kluis-rollegem-cfg";
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))));
 try { const q = new URLSearchParams(location.search).get("c"); if (q) { localStorage.setItem(CFGKEY, JSON.stringify(b64d(q))); history.replaceState(null, "", location.pathname + location.hash); } } catch {}
+let OFF = new Set(), EXTRA = [];
 try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) { if (typeof j.naam === "string") CONFIG.naam = j.naam.slice(0, 40); if (j.van) CONFIG.van = String(j.van).slice(0, 40); if (+j.bedrag >= 5) CONFIG.bedrag = Math.min(1000, Math.round(+j.bedrag)); if (typeof j.k === "string" && /^\d{3,6}$/.test(decCode(j.k))) CONFIG.kluis = j.k; } } catch {}
+try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) {
+  if (Array.isArray(j.off)) OFF = new Set(j.off.filter(x => typeof x === "string"));
+  if (Array.isArray(j.extra)) EXTRA = j.extra.filter(x => x && x.id && x.t && x.d && Array.isArray(x.ans) && x.ans.length).slice(0, 30).map(x => ({ id: String(x.id).slice(0, 20), t: String(x.t).slice(0, 40), d: String(x.d).slice(0, 400), ans: x.ans.map(String).slice(0, 5), w: [1, 2, 3].includes(+x.w) ? +x.w : 1 }));
+} } catch {}
+EXTRA.forEach(x => TASKS.push({ id: x.id, cat: "brein", eur: x.w, t: x.t, d: x.d, type: "vraag", ans: x.ans, custom: true }));
 const TOTAL = Math.max(5, Math.round(+CONFIG.bedrag || 25)), FINAL = Math.max(1, Math.round(TOTAL * 0.2)), POT = TOTAL - FINAL;
-TASKS.forEach(t => { t.w = t.eur; t.eur = Math.max(0.5, Math.round(t.w * POT / 20 * 2) / 2); });
+const ACT = () => TASKS.filter(t => !OFF.has(t.id));
+const factor = (ws, pot) => Math.max(pot / 20, 1.3 * pot / (ws.reduce((a, b) => a + b, 0) || 1));
+const val = (w, f) => Math.max(0.5, Math.round(w * f * 2) / 2);
+TASKS.forEach(t => t.w = t.eur); { const f = factor(ACT().map(t => t.w), POT); TASKS.forEach(t => t.eur = val(t.w, f)); }
 const eu = v => { v = Math.round(v * 100) / 100; return "€" + (Number.isInteger(v) ? v : v.toFixed(2).replace(".", ",")); };
 
 /* ---------- hulpfuncties ---------- */
@@ -197,12 +209,13 @@ const bindForm = sel => { const f = $(sel), run = () => f.onsubmit && f.onsubmit
 let S = { done: {}, final: false, seen: false };
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.done) S = Object.assign(S, j); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const raw = () => TASKS.reduce((a, t) => a + (S.done[t.id] ? t.eur : 0), 0);
+const raw = () => ACT().reduce((a, t) => a + (S.done[t.id] ? t.eur : 0), 0);
 const earned = () => Math.min(POT, raw());
 const total = () => earned() + (S.final ? FINAL : 0);
-const missingCats = () => Object.keys(CATS).filter(c => !TASKS.some(t => t.cat === c && S.done[t.id]));
+const activeCats = () => Object.keys(CATS).filter(c => ACT().some(t => t.cat === c));
+const missingCats = () => activeCats().filter(c => !ACT().some(t => t.cat === c && S.done[t.id]));
 const unlocked = () => earned() >= POT && !missingCats().length;
-const catLine = () => Object.entries(CATS).map(([k, v]) => `<span style="white-space:nowrap;margin-right:10px"><span class="cat-tag" style="background:${v[1]}"></span>${v[0]} ${missingCats().includes(k) ? '<span class="mut">nog niet</span>' : '<b style="color:var(--gold)">✓</b>'}</span>`).join("");
+const catLine = () => Object.entries(CATS).filter(([k]) => activeCats().includes(k)).map(([k, v]) => `<span style="white-space:nowrap;margin-right:10px"><span class="cat-tag" style="background:${v[1]}"></span>${v[0]} ${missingCats().includes(k) ? '<span class="mut">nog niet</span>' : '<b style="color:var(--gold)">✓</b>'}</span>`).join("");
 const revealed = () => { const e = earned(); let n = 0; for (let i = 1; i <= N; i++) if (e >= POT * i / N) n = i; return n; };
 
 /* herstelcode: elke opdracht 0/1/2 + eindopdracht, base36 + controleteken */
@@ -254,11 +267,11 @@ function renderHome() {
   renderHead();
   const e = earned(), r = revealed();
   const next = r < N ? `Nog ${eu(POT * (r + 1) / N - e)} tot het volgende cijfer van de kluiscode.` : "Je hebt alle cijfers. De eindopdracht wacht.";
-  const list = TASKS.filter(t => filter === "alle" || t.cat === filter);
+  const list = ACT().filter(t => filter === "alle" || t.cat === filter);
   $("#app").innerHTML = `
     <div class="hero"><h2>${unlocked() ? "Kluis ontgrendeld!" : e >= POT ? "Pot vol!" : "Verzamel " + eu(POT)}</h2>
       <p style="margin:0">${unlocked() ? `Je hebt ${eu(POT)} verdiend en elke soort opdracht gedaan. Open nu de kluis voor de laatste ${eu(FINAL)}.` : e >= POT ? `Je hebt ${eu(POT)} verdiend. De kluis gaat pas open als je uit elke categorie minstens één opdracht gedaan hebt. Die opdrachten leveren geen geld meer op, maar je hebt ze nodig voor de kluis.` : `Kies zelf welke opdrachten je doet. Elke opdracht levert geld op, en bij elke ${eu(POT / N)} krijg je een cijfer van de kluiscode. ${next}`}</p><p class="small" style="margin:8px 0 0">Voor de kluis: één opdracht per soort. ${catLine()}</p></div>
-    <div class="chips" role="group" aria-label="Filter">${[["alle", "Alle"], ...Object.entries(CATS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+    <div class="chips" role="group" aria-label="Filter">${[["alle", "Alle"], ...Object.entries(CATS).filter(([k]) => activeCats().includes(k)).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
     <div class="grid">
       ${list.map(t => { const st = S.done[t.id]; return `<button class="card ${st === "ok" ? "ok" : st === "check" ? "chk" : ""}" data-t="${t.id}">
         <span class="val">${eu(t.eur)}</span><span class="cat"><span class="cat-tag" style="background:${CATS[t.cat][1]}"></span>${CATS[t.cat][0]}</span>
@@ -575,8 +588,8 @@ function openIntro() {
   openSheet(`<h2>Hallo speurder${CONFIG.naam ? " " + esc(CONFIG.naam) : ""}!</h2>
     <p>${esc(CONFIG.van[0].toUpperCase() + CONFIG.van.slice(1))} heeft een kist met geld verstopt achter een cijferslot. Jij moet de code kraken.</p>
     <p><b>Zo werkt het:</b></p>
-    <p>Kies zelf welke opdrachten je doet: buiten, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
-    <p>Heb je ${eu(POT)} én minstens één opdracht van elke soort gedaan (${Object.values(CATS).map(c => c[0].toLowerCase()).join(", ")})? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
+    <p>Kies zelf welke opdrachten je doet: buiten, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...ACT().map(t => t.eur)))} tot ${eu(Math.max(...ACT().map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
+    <p>Heb je ${eu(POT)} én minstens één opdracht van elke soort gedaan (${activeCats().map(c => CATS[c][0].toLowerCase()).join(", ")})? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
     <p class="small mut">Je foto's blijven op je eigen gsm. De app kijkt alleen wat erop staat. Ga niet alleen in het donker op pad en let op het verkeer.</p>
     <div class="row"><button id="go">Start de zoektocht</button></div>`);
   $("#go").onclick = () => { S.seen = true; save(); closeSheet(); };
@@ -592,17 +605,39 @@ function openBeheer() {
     <label class="small" for="sv" style="display:block;margin-top:8px">Aanspreektitel van de gever (zoals hij in zinnen komt: "toon het aan ...")</label><input id="sv" value="${esc(CONFIG.van)}" placeholder="bv. je nonkel, peter Bram, tante Els" maxlength="40">
     <label class="small" for="sb" style="display:block;margin-top:8px">Totaalbedrag in euro</label><input id="sb" type="number" inputmode="numeric" min="5" max="1000" step="1" value="${TOTAL}">
     <label class="small" for="sk" style="display:block;margin-top:8px">Kluiscode = code van het echte cijferslot (3 tot 6 cijfers)</label><input id="sk" inputmode="numeric" maxlength="6" value="${CODE}">
+    <h3 style="font-size:16px;margin-top:16px">Opdrachten aan of uit</h3>
+    <p class="small mut" style="margin:4px 0">Per locatie in één keer:</p>
+    ${Object.entries(LOCS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-loc="${k}"><b>Alle opdrachten in ${esc(v[0])}</b></label>`).join("")}
+    ${Object.entries(CATS).map(([c, v]) => `<p class="small" style="margin:12px 0 0"><b>${v[0]}</b></p>` + TASKS.filter(t => t.cat === c).map(t => `<label class="chk"><input type="checkbox" data-tk="${t.id}" ${OFF.has(t.id) ? "" : "checked"}>${esc(t.t)}${t.custom ? ' <span class="mut small">(eigen)</span>' : ""}</label>`).join("")).join("")}
+    <h3 style="font-size:16px;margin-top:16px">Eigen breinbrekers</h3>
+    <div id="exl"></div>
+    <input id="xt" placeholder="Titel, bv. Familieraadsel" maxlength="40" style="margin-top:6px"><textarea id="xd" rows="3" maxlength="400" placeholder="De vraag" style="margin-top:6px"></textarea>
+    <input id="xa" placeholder="Juist antwoord (meerdere mogelijk: scheid met ;)" style="margin-top:6px">
+    <select id="xw" style="margin-top:6px"><option value="1">Makkelijk</option><option value="2">Gemiddeld</option><option value="3">Moeilijk</option></select>
+    <div class="row"><button class="sec" id="xadd">Breinbreker toevoegen</button></div><p class="small mut">Toegevoegd of verwijderd? Druk daarna op Opslaan.</p>
     <pre id="so"></pre><div class="row"><button id="sss">Opslaan</button></div><p class="small mut" style="margin-top:12px">Link voor de speurder met de opgeslagen instellingen:</p><pre id="slk"></pre><div class="row"><button class="sec" id="slc">Kopieer link</button><button class="sec" id="sls">Deel link</button></div>
     <h3 style="font-size:16px">Antwoord-hash</h3><input id="bh" placeholder="Antwoord"><pre id="bho"></pre>
     <h3 style="font-size:16px">Mijn locatie</h3><button class="sec" id="bl">Toon mijn locatie</button><pre id="blo"></pre>
     <h3 style="font-size:16px">Fototest</h3><input id="bt" placeholder="Engelse beschrijving, bv. a photo of a church"><input type="file" id="bf" accept="image/*" style="margin-top:8px"><pre id="bfo"></pre>
     <h3 style="font-size:16px">Bewijscode controleren</h3><input id="bp" placeholder="bv. 7LXQC-AB12" autocomplete="off"><pre id="bpo"></pre>
     <h3 style="font-size:16px">Voortgang</h3><p class="small">Huidige kluiscode: ${CODE} · herstelcode: ${stateCode()}</p><button class="sec" id="br">Alles wissen op dit toestel</button>`);
-  const cfgNow = () => ({ k: encCode(/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE), naam: $("#sn").value.trim(), van: $("#sv").value.trim() || "je nonkel", bedrag: Math.min(1000, Math.max(5, Math.round(+$("#sb").value || 25))) });
-  const preview = () => { const c = cfgNow(), fin = Math.max(1, Math.round(c.bedrag * 0.2)), pot = c.bedrag - fin, vals = TASKS.map(t => Math.max(0.5, Math.round(t.w * pot / 20 * 2) / 2));
-    $("#so").textContent = `Uitleg: "Hallo speurder${c.naam ? " " + c.naam : ""}!"\nOpdrachten: ${eu(pot)} (per opdracht ${eu(Math.min(...vals))} tot ${eu(Math.max(...vals))}, samen ${eu(vals.reduce((a, b) => a + b))})\nEindopdracht: ${eu(fin)}\nKluiscode: ${/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : "ongeldig - blijft " + CODE}`; };
-  ["#sn", "#sv", "#sb", "#sk"].forEach(k => $(k).oninput = preview); preview();
-  const link = location.origin + location.pathname + "?c=" + b64e({ k: CONFIG.kluis, naam: CONFIG.naam, van: CONFIG.van, bedrag: TOTAL });
+  let draft = EXTRA.map(x => ({ ...x }));
+  const tks = [...$("#panel").querySelectorAll("[data-tk]")];
+  const syncLoc = () => $("#panel").querySelectorAll("[data-loc]").forEach(cb => { const ids = LOCS[cb.dataset.loc][1], on = tks.filter(x => ids.includes(x.dataset.tk) && x.checked).length; cb.checked = on === ids.length; cb.indeterminate = on > 0 && on < ids.length; });
+  $("#panel").querySelectorAll("[data-loc]").forEach(cb => cb.onchange = () => { tks.forEach(x => { if (LOCS[cb.dataset.loc][1].includes(x.dataset.tk)) x.checked = cb.checked; }); syncLoc(); preview(); });
+  tks.forEach(x => x.onchange = () => { syncLoc(); preview(); });
+  const drawExtra = () => { $("#exl").innerHTML = draft.length ? draft.map((x, i) => `<div class="chk" style="justify-content:space-between;border-bottom:1px solid var(--line)"><span>${esc(x.t)} <span class="mut small">(${["", "makkelijk", "gemiddeld", "moeilijk"][x.w]})</span></span><button class="sec" data-del="${i}" style="min-height:36px;padding:4px 10px">Verwijder</button></div>`).join("") : '<p class="small mut">Nog geen eigen breinbrekers.</p>';
+    $("#exl").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { draft.splice(+b.dataset.del, 1); drawExtra(); preview(); }); };
+  $("#xadd").onclick = () => { const t = $("#xt").value.trim(), d = $("#xd").value.trim(), a = $("#xa").value.split(";").map(norm).filter(Boolean);
+    if (!t || !d || !a.length) { $("#so").textContent = "Vul titel, vraag en minstens één antwoord in."; return; }
+    draft.push({ id: "x" + Date.now().toString(36), t, d, ans: [...new Set(a.map(v => cyrb(v)))], w: +$("#xw").value }); $("#xt").value = $("#xd").value = $("#xa").value = ""; drawExtra(); preview(); };
+  const cfgNow = () => ({ off: tks.filter(x => !x.checked).map(x => x.dataset.tk), extra: draft, k: encCode(/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE), naam: $("#sn").value.trim(), van: $("#sv").value.trim() || "je nonkel", bedrag: Math.min(1000, Math.max(5, Math.round(+$("#sb").value || 25))) });
+  const preview = () => { const c = cfgNow(), fin = Math.max(1, Math.round(c.bedrag * 0.2)), pot = c.bedrag - fin, act = TASKS.filter(t => !t.custom && !c.off.includes(t.id)).map(t => ({ w: t.w, cat: t.cat })).concat(draft.filter(x => !c.off.includes(x.id)).map(x => ({ w: x.w, cat: "brein" })));
+    if (!act.length) { $("#so").textContent = "Zet minstens enkele opdrachten aan."; return; }
+    const f = factor(act.map(a => a.w), pot), vals = act.map(a => val(a.w, f)), leeg = Object.keys(CATS).filter(k => !act.some(a => a.cat === k));
+    $("#so").textContent = `Uitleg: "Hallo speurder${c.naam ? " " + c.naam : ""}!"\nOpdrachten: ${eu(pot)} (per opdracht ${eu(Math.min(...vals))} tot ${eu(Math.max(...vals))}, samen ${eu(vals.reduce((a, b) => a + b))})\nEindopdracht: ${eu(fin)}\nActieve opdrachten: ${act.length}${leeg.length ? "\nGeen opdrachten in: " + leeg.map(k => CATS[k][0]).join(", ") + " (die soort is dan niet nodig voor de kluis)" : ""}\nKluiscode: ${/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : "ongeldig - blijft " + CODE}`; };
+  ["#sn", "#sv", "#sb", "#sk"].forEach(k => $(k).oninput = preview); syncLoc(); drawExtra(); preview();
+  const link = location.origin + location.pathname + "?c=" + b64e({ k: CONFIG.kluis, naam: CONFIG.naam, van: CONFIG.van, bedrag: TOTAL, off: [...OFF], extra: EXTRA });
   $("#slk").textContent = link;
   $("#slc").onclick = async () => { try { await navigator.clipboard.writeText(link); $("#slc").textContent = "Gekopieerd"; } catch { $("#slc").textContent = "Kopieer de link hierboven"; } };
   $("#sls").onclick = () => { if (navigator.share) navigator.share({ text: link }).catch(() => {}); else location.href = "https://wa.me/?text=" + encodeURIComponent(link); };
