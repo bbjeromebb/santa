@@ -120,6 +120,7 @@ const CONFIG = {
   drempel: 0.40,                 // hoe zeker de fotoherkenning moet zijn (0-1). Lager = soepeler
   plaatsen: {                    // NAKIJKEN: zet exacte coördinaten (via #beheer > Mijn locatie, of Google Maps)
     kerk: { lat: 50.7675, lon: 3.2335, straal: 450 },   // Sint-Antonius Abtkerk, Rollegemplaats
+    terelst: { lat: 50.893581, lon: 3.421549, straal: 200 }, // park Ter Elst, Waregem
   },
 };
 
@@ -138,6 +139,12 @@ const TASKS = [
    type:"foto", pos:["a photo of a cow","a photo of a horse","a photo of a sheep","a photo of a goat","a photo of a chicken"], neg:["a photo of a dog","a photo of a cat","a photo of an empty field","a selfie of a person","a toy animal","a screenshot of a phone screen"]},
   {id:"fiets", cat:"foto", eur:1, t:"Tweewieler", d:"Fotografeer een fiets. Je eigen fiets mag ook.",
    type:"foto", pos:["a photo of a bicycle"], neg:["a photo of a motorcycle","a photo of a car","a photo of a street","a photo of a room","a screenshot of a phone screen"]},
+  {id:"bank", cat:"buiten", eur:1, t:"Parkbank", d:"Ga naar park Ter Elst in Waregem en fotografeer een bank in het park. Je moet in het park staan: de app kijkt waar je bent.",
+   type:"foto", gps:"terelst", pos:["a photo of a park bench","a photo of a bench in a park"], neg:["a photo of a chair indoors","a photo of a street","a photo of a building","a selfie of a person","a photo of a room","a screenshot of a phone screen"]},
+  {id:"knuffel", cat:"buiten", eur:2, t:"Boomknuffel", d:"Laat in park Ter Elst een foto van je maken terwijl je een boom knuffelt. Zelf met uitgestrekte arm mag ook.",
+   type:"foto", gps:"terelst", pos:["a person hugging a tree"], neg:["a tree without people","a selfie of a person without a tree","a person standing on a path","a photo of a building","a screenshot of a phone screen"]},
+  {id:"ronde", cat:"buiten", eur:3, t:"Parkronde", d:"Stap minstens 400 meter in park Ter Elst. De app meet je afstand met de gps. Hou het scherm aan en blijf in het park.",
+   type:"loop", gps:"terelst", meters:400},
   {id:"jaar", cat:"buiten", eur:1, t:"Kerkgeheim", d:"In welk jaar werd de huidige kerk van Rollegem gebouwd? Zoek het op of vraag het aan iemand van het dorp.",
    type:"vraag", ans:["1bvpy2mjfzf"]},
   {id:"reactie", cat:"spel", eur:2, t:"Bliksemsnel", d:"Tik zodra het vak groen wordt. Drie keer. Gemiddeld sneller dan 400 ms wint.", type:"spel", game:"reactie"},
@@ -286,7 +293,7 @@ function openTask(t) {
     <div class="row"><button id="tdone" hidden>Terug naar de opdrachten</button></div>`);
   $("#tdone").onclick = () => closeSheet();
   const b = $("#tbody");
-  if (t.type === "vraag") taskVraag(t, b); else if (t.type === "vrij") taskVrij(t, b); else if (t.type === "foto") taskFoto(t, b); else GAMES[t.game](b, () => win(t));
+  if (t.type === "loop") taskLoop(t, b); else if (t.type === "vraag") taskVraag(t, b); else if (t.type === "vrij") taskVrij(t, b); else if (t.type === "foto") taskFoto(t, b); else GAMES[t.game](b, () => win(t));
 }
 
 function taskVraag(t, b) {
@@ -323,6 +330,28 @@ async function classify(file, pos, neg) {
 }
 const dist = (a, b, c, d) => { const R = 6371000, r = x => x * Math.PI / 180, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const where = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error("geen gps")); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); });
+
+function taskLoop(t, b) {
+  let wid = null, last = null, walked = 0;
+  b.innerHTML = `<div class="big" id="ld">0 m</div><div class="prog"><i id="lp"></i></div><p class="small mut">Laat dit scherm aan terwijl je stapt. Alleen afstand binnen het park telt.</p><div class="row"><button id="lb">Start de meting</button></div>`;
+  cleanups.push(() => { if (wid !== null) navigator.geolocation.clearWatch(wid); });
+  const m = () => $("#tmsg"), say = (txt, cls = "msg") => { const e = m(); if (e) { e.className = cls; e.textContent = txt; } };
+  $("#lb").onclick = () => {
+    if (!navigator.geolocation) return say("Deze gsm geeft geen locatie door.", "msg bad");
+    $("#lb").hidden = true; say("Gps zoeken...");
+    const P = CONFIG.plaatsen[t.gps];
+    wid = navigator.geolocation.watchPosition(p => {
+      const c = p.coords, inside = dist(c.latitude, c.longitude, P.lat, P.lon) <= P.straal + Math.min(c.accuracy || 0, 50);
+      if (!inside) { last = null; return say(`Je bent niet in het park (${Math.round(dist(c.latitude, c.longitude, P.lat, P.lon))} m van het midden).`, "msg bad"); }
+      if ((c.accuracy || 99) > 35) return say(`Gps nog niet nauwkeurig genoeg (${Math.round(c.accuracy)} m). Even wachten in open lucht.`);
+      if (last) { const d = dist(last.latitude, last.longitude, c.latitude, c.longitude); if (d < 5) return; if (d < 60) walked += d; }
+      last = c; say("Stappen maar!");
+      $("#ld").textContent = Math.round(walked) + " m"; $("#lp").style.width = Math.min(100, walked / t.meters * 100) + "%";
+      if (walked >= t.meters) { navigator.geolocation.clearWatch(wid); wid = null; win(t); }
+    }, () => { say("Ik kan je locatie niet lezen. Zet locatie aan voor deze website en probeer opnieuw.", "msg bad"); $("#lb").hidden = false; },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  };
+}
 
 function taskFoto(t, b) {
   let fails = 0;
