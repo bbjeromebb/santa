@@ -145,6 +145,7 @@ const TASKS = [
    type:"foto", gps:"terelst", pos:["a person hugging a tree"], neg:["a tree without people","a selfie of a person without a tree","a person standing on a path","a photo of a building","a screenshot of a phone screen"]},
   {id:"ronde", cat:"buiten", eur:3, t:"Parkronde", d:"Stap minstens 400 meter in park Ter Elst. De app meet je afstand met de gps. Hou het scherm aan en blijf in het park.",
    type:"loop", gps:"terelst", meters:400},
+  {id:"kunst", cat:"buiten", eur:2, t:"Kunstspeurder", d:"In park Ter Elst staat een kunstwerk. Wat is de naam ervan? Je moet het antwoord in het park ingeven: de app kijkt waar je bent.", type:"vraag", gps:"terelst", ans:["ig8cn7yt04","5dosxt1xyw"]},
   {id:"jaar", cat:"buiten", eur:1, t:"Kerkgeheim", d:"In welk jaar werd de huidige kerk van Rollegem gebouwd? Zoek het op of vraag het aan iemand van het dorp.",
    type:"vraag", ans:["1bvpy2mjfzf"]},
   {id:"reactie", cat:"spel", eur:2, t:"Bliksemsnel", d:"Tik zodra het vak groen wordt. Drie keer. Gemiddeld sneller dan 400 ms wint.", type:"spel", game:"reactie"},
@@ -299,7 +300,10 @@ function openTask(t) {
 function taskVraag(t, b) {
   let tries = 0;
   b.innerHTML = `<div id="qf"><input id="qa" autocomplete="off" placeholder="Jouw antwoord"><div class="row"><button>Controleer</button></div></div>`;
-  $("#qf").onsubmit = e => { e.preventDefault(); const v = norm($("#qa").value); if (!v) return;
+  $("#qf").onsubmit = async e => { e.preventDefault(); const v = norm($("#qa").value); if (!v) return;
+    if (t.gps) { const P = CONFIG.plaatsen[t.gps], mm = $("#tmsg"); mm.className = "msg"; mm.textContent = "Locatie controleren...";
+      try { const c = await where(), d = dist(c.latitude, c.longitude, P.lat, P.lon); if (d > P.straal + Math.min(c.accuracy || 0, 100)) { mm.className = "msg bad"; mm.textContent = `Je bent nog ${Math.round(d)} m van de plek. Geef je antwoord ter plaatse in.`; return; } }
+      catch { mm.className = "msg bad"; mm.textContent = "Ik kan je locatie niet lezen. Zet locatie aan voor deze website en probeer opnieuw."; return; } }
     if (t.ans.includes(cyrb(v))) win(t); else { tries++; const m = $("#tmsg"); m.className = "msg bad"; m.textContent = tries < 3 ? "Nog niet juist. Probeer opnieuw." : "Nog niet juist. Tip: let op schrijfwijze, één woord of getal is genoeg."; $("#qa").classList.add("shake"); setTimeout(() => $("#qa")?.classList.remove("shake"), 450); } };
   bindForm("#qf");
 }
@@ -329,7 +333,7 @@ async function classify(file, pos, neg) {
   finally { URL.revokeObjectURL(url); }
 }
 const dist = (a, b, c, d) => { const R = 6371000, r = x => x * Math.PI / 180, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-const where = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error("geen gps")); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); });
+const where = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error("geen gps")); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }); });
 
 function taskLoop(t, b) {
   let wid = null, last = null, walked = 0;
