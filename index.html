@@ -182,9 +182,10 @@ let OFF = new Set(), EXTRA = [];
 try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) { if (typeof j.naam === "string") CONFIG.naam = j.naam.slice(0, 40); if (j.van) CONFIG.van = String(j.van).slice(0, 40); if (+j.bedrag >= 5) CONFIG.bedrag = Math.min(1000, Math.round(+j.bedrag)); if (typeof j.k === "string" && /^\d{3,6}$/.test(decCode(j.k))) CONFIG.kluis = j.k; } } catch {}
 try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) {
   if (Array.isArray(j.off)) OFF = new Set(j.off.filter(x => typeof x === "string"));
-  if (Array.isArray(j.extra)) EXTRA = j.extra.filter(x => x && x.id && x.t && x.d && Array.isArray(x.ans) && x.ans.length).slice(0, 30).map(x => ({ id: String(x.id).slice(0, 20), t: String(x.t).slice(0, 40), d: String(x.d).slice(0, 400), ans: x.ans.map(String).slice(0, 5), w: [1, 2, 3].includes(+x.w) ? +x.w : 1 }));
+  if (Array.isArray(j.extra)) EXTRA = j.extra.filter(x => x && x.id && x.t && x.d && Array.isArray(x.ans) && x.ans.length).slice(0, 30).map(x => ({ id: String(x.id).slice(0, 20), t: String(x.t).slice(0, 40), d: String(x.d).slice(0, 400), ans: x.ans.map(String).slice(0, 5), w: [1, 2, 3].includes(+x.w) ? +x.w : 1, cat: x.cat === "buiten" ? "buiten" : "brein",
+    place: x.place && isFinite(+x.place.lat) && isFinite(+x.place.lon) ? { lat: +x.place.lat, lon: +x.place.lon, straal: Math.min(2000, Math.max(30, +x.place.straal || 150)) } : null })).filter(x => x.cat !== "buiten" || x.place);
 } } catch {}
-EXTRA.forEach(x => TASKS.push({ id: x.id, cat: "brein", eur: x.w, t: x.t, d: x.d, type: "vraag", ans: x.ans, custom: true }));
+EXTRA.forEach(x => TASKS.push({ id: x.id, cat: x.cat, eur: x.w, t: x.t, d: x.cat === "buiten" ? x.d + " Je moet het antwoord ter plaatse ingeven: de app kijkt waar je bent." : x.d, type: "vraag", ans: x.ans, custom: true, ...(x.place ? { gps: "eigen", place: x.place } : {}) }));
 const TOTAL = Math.max(5, Math.round(+CONFIG.bedrag || 25)), FINAL = Math.max(1, Math.round(TOTAL * 0.2)), POT = TOTAL - FINAL;
 const ACT = () => TASKS.filter(t => !OFF.has(t.id));
 const factor = (ws, pot) => Math.max(pot / 20, 1.3 * pot / (ws.reduce((a, b) => a + b, 0) || 1));
@@ -317,7 +318,7 @@ function taskVraag(t, b) {
   let tries = 0;
   b.innerHTML = `<div id="qf"><input id="qa" autocomplete="off" placeholder="Jouw antwoord"><div class="row"><button>Controleer</button></div></div>`;
   $("#qf").onsubmit = async e => { e.preventDefault(); const v = norm($("#qa").value); if (!v) return;
-    if (t.gps) { const P = CONFIG.plaatsen[t.gps], mm = $("#tmsg"); mm.className = "msg"; mm.textContent = "Locatie controleren...";
+    if (t.gps) { const P = t.place || CONFIG.plaatsen[t.gps], mm = $("#tmsg"); mm.className = "msg"; mm.textContent = "Locatie controleren...";
       try { const c = await where(), d = dist(c.latitude, c.longitude, P.lat, P.lon); if (d > P.straal + Math.min(c.accuracy || 0, 100)) { mm.className = "msg bad"; mm.textContent = `Je bent nog ${Math.round(d)} m van de plek. Geef je antwoord ter plaatse in.`; return; } }
       catch { mm.className = "msg bad"; mm.textContent = "Ik kan je locatie niet lezen. Zet locatie aan voor deze website en probeer opnieuw."; return; } }
     if (t.ans.includes(cyrb(v))) win(t); else { tries++; const m = $("#tmsg"); m.className = "msg bad"; m.textContent = tries < 3 ? "Nog niet juist. Probeer opnieuw." : "Nog niet juist. Tip: let op schrijfwijze, één woord of getal is genoeg."; $("#qa").classList.add("shake"); setTimeout(() => $("#qa")?.classList.remove("shake"), 450); } };
@@ -609,12 +610,16 @@ function openBeheer() {
     <p class="small mut" style="margin:4px 0">Per locatie in één keer:</p>
     ${Object.entries(LOCS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-loc="${k}"><b>Alle opdrachten in ${esc(v[0])}</b></label>`).join("")}
     ${Object.entries(CATS).map(([c, v]) => `<p class="small" style="margin:12px 0 0"><b>${v[0]}</b></p>` + TASKS.filter(t => t.cat === c).map(t => `<label class="chk"><input type="checkbox" data-tk="${t.id}" ${OFF.has(t.id) ? "" : "checked"}>${esc(t.t)}${t.custom ? ' <span class="mut small">(eigen)</span>' : ""}</label>`).join("")).join("")}
-    <h3 style="font-size:16px;margin-top:16px">Eigen breinbrekers</h3>
+    <h3 style="font-size:16px;margin-top:16px">Eigen vragen</h3>
     <div id="exl"></div>
+    <select id="xc" style="margin-top:6px"><option value="brein">Breinbreker (overal te beantwoorden)</option><option value="buiten">Buiten (alleen ter plaatse te beantwoorden)</option></select>
+    <div id="xloc" hidden><label class="small" for="xl" style="display:block;margin-top:6px">Locatie: plak de coördinaten uit Google Maps (rechtsklik op de plek), bv. 50.893581, 3.421549</label><input id="xl" placeholder="breedte, lengte">
+      <div class="row" style="margin-top:6px"><button class="sec" id="xme">Gebruik mijn huidige locatie</button></div>
+      <label class="small" for="xr" style="display:block;margin-top:6px">Straal in meter (hoe dicht hij erbij moet zijn)</label><input id="xr" type="number" inputmode="numeric" min="30" max="2000" value="150"></div>
     <input id="xt" placeholder="Titel, bv. Familieraadsel" maxlength="40" style="margin-top:6px"><textarea id="xd" rows="3" maxlength="400" placeholder="De vraag" style="margin-top:6px"></textarea>
     <input id="xa" placeholder="Juist antwoord (meerdere mogelijk: scheid met ;)" style="margin-top:6px">
     <select id="xw" style="margin-top:6px"><option value="1">Makkelijk</option><option value="2">Gemiddeld</option><option value="3">Moeilijk</option></select>
-    <div class="row"><button class="sec" id="xadd">Breinbreker toevoegen</button></div><p class="small mut">Toegevoegd of verwijderd? Druk daarna op Opslaan.</p>
+    <div class="row"><button class="sec" id="xadd">Vraag toevoegen</button></div><p class="small mut">Toegevoegd of verwijderd? Druk daarna op Opslaan.</p>
     <pre id="so"></pre><div class="row"><button id="sss">Opslaan</button></div><p class="small mut" style="margin-top:12px">Link voor de speurder met de opgeslagen instellingen:</p><pre id="slk"></pre><div class="row"><button class="sec" id="slc">Kopieer link</button><button class="sec" id="sls">Deel link</button></div>
     <h3 style="font-size:16px">Antwoord-hash</h3><input id="bh" placeholder="Antwoord"><pre id="bho"></pre>
     <h3 style="font-size:16px">Mijn locatie</h3><button class="sec" id="bl">Toon mijn locatie</button><pre id="blo"></pre>
@@ -626,13 +631,19 @@ function openBeheer() {
   const syncLoc = () => $("#panel").querySelectorAll("[data-loc]").forEach(cb => { const ids = LOCS[cb.dataset.loc][1], on = tks.filter(x => ids.includes(x.dataset.tk) && x.checked).length; cb.checked = on === ids.length; cb.indeterminate = on > 0 && on < ids.length; });
   $("#panel").querySelectorAll("[data-loc]").forEach(cb => cb.onchange = () => { tks.forEach(x => { if (LOCS[cb.dataset.loc][1].includes(x.dataset.tk)) x.checked = cb.checked; }); syncLoc(); preview(); });
   tks.forEach(x => x.onchange = () => { syncLoc(); preview(); });
-  const drawExtra = () => { $("#exl").innerHTML = draft.length ? draft.map((x, i) => `<div class="chk" style="justify-content:space-between;border-bottom:1px solid var(--line)"><span>${esc(x.t)} <span class="mut small">(${["", "makkelijk", "gemiddeld", "moeilijk"][x.w]})</span></span><button class="sec" data-del="${i}" style="min-height:36px;padding:4px 10px">Verwijder</button></div>`).join("") : '<p class="small mut">Nog geen eigen breinbrekers.</p>';
+  const drawExtra = () => { $("#exl").innerHTML = draft.length ? draft.map((x, i) => `<div class="chk" style="justify-content:space-between;border-bottom:1px solid var(--line)"><span>${esc(x.t)} <span class="mut small">(${x.cat === "buiten" ? "buiten, " + x.place.lat.toFixed(5) + ", " + x.place.lon.toFixed(5) + ", " + x.place.straal + " m - " : "breinbreker - "}${["", "makkelijk", "gemiddeld", "moeilijk"][x.w]})</span></span><button class="sec" data-del="${i}" style="min-height:36px;padding:4px 10px">Verwijder</button></div>`).join("") : '<p class="small mut">Nog geen eigen breinbrekers.</p>';
     $("#exl").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { draft.splice(+b.dataset.del, 1); drawExtra(); preview(); }); };
   $("#xadd").onclick = () => { const t = $("#xt").value.trim(), d = $("#xd").value.trim(), a = $("#xa").value.split(";").map(norm).filter(Boolean);
     if (!t || !d || !a.length) { $("#so").textContent = "Vul titel, vraag en minstens één antwoord in."; return; }
-    draft.push({ id: "x" + Date.now().toString(36), t, d, ans: [...new Set(a.map(v => cyrb(v)))], w: +$("#xw").value }); $("#xt").value = $("#xd").value = $("#xa").value = ""; drawExtra(); preview(); };
+    const cat = $("#xc").value; let place = null;
+    if (cat === "buiten") { const m = $("#xl").value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
+      if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) { $("#so").textContent = "Geef een geldige locatie op, bv. 50.893581, 3.421549."; return; }
+      place = { lat: +m[1], lon: +m[2], straal: Math.min(2000, Math.max(30, Math.round(+$("#xr").value || 150))) }; }
+    draft.push({ id: "x" + Date.now().toString(36), t, d, ans: [...new Set(a.map(v => cyrb(v)))], w: +$("#xw").value, cat, place }); $("#xt").value = $("#xd").value = $("#xa").value = ""; drawExtra(); preview(); };
+  $("#xc").onchange = () => { $("#xloc").hidden = $("#xc").value !== "buiten"; };
+  $("#xme").onclick = async () => { $("#xme").textContent = "Zoeken..."; try { const c = await where(); $("#xl").value = c.latitude.toFixed(6) + ", " + c.longitude.toFixed(6); $("#xme").textContent = `Gevonden (nauwkeurigheid ${Math.round(c.accuracy)} m)`; } catch { $("#xme").textContent = "Geen locatie - plak de coördinaten"; } };
   const cfgNow = () => ({ off: tks.filter(x => !x.checked).map(x => x.dataset.tk), extra: draft, k: encCode(/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE), naam: $("#sn").value.trim(), van: $("#sv").value.trim() || "je nonkel", bedrag: Math.min(1000, Math.max(5, Math.round(+$("#sb").value || 25))) });
-  const preview = () => { const c = cfgNow(), fin = Math.max(1, Math.round(c.bedrag * 0.2)), pot = c.bedrag - fin, act = TASKS.filter(t => !t.custom && !c.off.includes(t.id)).map(t => ({ w: t.w, cat: t.cat })).concat(draft.filter(x => !c.off.includes(x.id)).map(x => ({ w: x.w, cat: "brein" })));
+  const preview = () => { const c = cfgNow(), fin = Math.max(1, Math.round(c.bedrag * 0.2)), pot = c.bedrag - fin, act = TASKS.filter(t => !t.custom && !c.off.includes(t.id)).map(t => ({ w: t.w, cat: t.cat })).concat(draft.filter(x => !c.off.includes(x.id)).map(x => ({ w: x.w, cat: x.cat || "brein" })));
     if (!act.length) { $("#so").textContent = "Zet minstens enkele opdrachten aan."; return; }
     const f = factor(act.map(a => a.w), pot), vals = act.map(a => val(a.w, f)), leeg = Object.keys(CATS).filter(k => !act.some(a => a.cat === k));
     $("#so").textContent = `Uitleg: "Hallo speurder${c.naam ? " " + c.naam : ""}!"\nOpdrachten: ${eu(pot)} (per opdracht ${eu(Math.min(...vals))} tot ${eu(Math.max(...vals))}, samen ${eu(vals.reduce((a, b) => a + b))})\nEindopdracht: ${eu(fin)}\nActieve opdrachten: ${act.length}${leeg.length ? "\nGeen opdrachten in: " + leeg.map(k => CATS[k][0]).join(", ") + " (die soort is dan niet nodig voor de kluis)" : ""}\nKluiscode: ${/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : "ongeldig - blijft " + CODE}`; };
