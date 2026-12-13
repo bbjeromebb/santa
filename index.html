@@ -149,10 +149,17 @@ const TASKS = [
   {id:"geheim", cat:"brein", eur:2, t:"Geheimschrift", d:"Schuif elke letter één plaats terug in het alfabet: SPMMFHFN", type:"vraag", ans:["2xi72nrsd5"]},
   {id:"raad2", cat:"brein", eur:1, t:"Steden zonder huizen", d:"Ik heb steden maar geen huizen, bossen maar geen bomen, water maar geen vis. Wat ben ik?", type:"vraag", ans:["fjj112wqz3","u6hd51nny8","2ffko2z4uv9"]},
   {id:"reeks", cat:"brein", eur:1, t:"Getallenreeks", d:"Welk getal komt hierna? 1 - 1 - 2 - 3 - 5 - 8 - ?", type:"vraag", ans:["6edogsqzv7"]},
-  {id:"interview", cat:"familie", eur:1, t:"Interview", d:"Vraag een volwassene uit je familie: wat deed jij toen je 14 was? Wat was je favoriete muziek? Wat was je grootste blunder? Schrijf het grappigste antwoord op.", type:"vrij", min:40},
+  {id:"mol", cat:"spel", eur:2, t:"Mollenjacht", d:"Tik de mollen weg zodra ze opduiken. Raak er 20 in 30 seconden.", type:"spel", game:"mol"},
+  {id:"timer", cat:"spel", eur:1, t:"Tijdsgevoel", d:"Stop de klok op precies 10 seconden. Na 3 seconden verdwijnt de klok: tel in je hoofd. Je mag er 0,3 seconden naast zitten.", type:"spel", game:"timer"},
+  {id:"volg", cat:"spel", eur:2, t:"Cijferjacht", d:"Tik de getallen 1 tot 16 in de juiste volgorde, binnen 25 seconden.", type:"spel", game:"volg"},
+  {id:"anagram", cat:"brein", eur:1, t:"Letterhusselaar", d:"Zet de letters in de juiste volgorde. Het is iets wat je in de winter buiten maakt: WOPPENSEU", type:"vraag", ans:["1lhxy0iaehz"]},
+  {id:"gat", cat:"brein", eur:1, t:"Groter en groter", d:"Hoe meer je ervan wegneemt, hoe groter het wordt. Wat is het?", type:"vraag", ans:["1o4jg72g8jy","1lklcqr5pmr"]},
+  {id:"leeftijd", cat:"brein", eur:2, t:"Vader en zoon", d:"Een vader en zijn zoon zijn samen 36 jaar. De vader is 30 jaar ouder dan de zoon. Hoe oud is de zoon?", type:"vraag", ans:["2c7vx37k0vh"]},
+  {id:"morse", cat:"brein", eur:2, t:"Morsecode", d:"Ontcijfer dit woord in morse: -.- / .-.. / ..- / .. / ... (zoek gerust een morsetabel op)", type:"vraag", ans:["iicu7w6g5u"]},
+  {id:"kort", cat:"brein", eur:1, t:"Woordgrap", d:"Welk woord wordt korter als je er twee letters aan toevoegt?", type:"vraag", ans:["vxvp4kg3c6"]},
   {id:"bonus", cat:"brein", eur:2, t:"Geheime bonus", d:"Ergens in deze webapp zit een verborgen woord. Echte speurders kijken verder dan het scherm.", type:"vraag", ans:["1uq3vldebc4"]},
 ];
-const CATS = {buiten:["Buiten","#5ec27a"], foto:["Foto","#5aa9e6"], spel:["Spel","#f4c542"], brein:["Breinbreker","#c792ea"], familie:["Familie","#ff8a65"]};
+const CATS = {buiten:["Buiten","#5ec27a"], foto:["Foto","#5aa9e6"], spel:["Spel","#f4c542"], brein:["Breinbreker","#c792ea"]};
 const RAINBOW = [["rood","#e5484d"],["oranje","#f5903d"],["geel","#f4d03f"],["groen","#46c46e"],["blauw","#4a9be8"],["paars","#a46be0"]];
 const KEY = "kluis-rollegem-v1", CFGKEY = "kluis-rollegem-cfg";
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -400,6 +407,44 @@ const GAMES = {
     };
   bindForm("#rf");
   },
+  mol(el, ok) {
+    let hit = 0, run = false, cur = -1, iv, tm, end;
+    el.innerHTML = `<p class="small mut" id="ml">0 van 20 · 30 s</p><div class="simon" style="grid-template-columns:repeat(3,1fr)">${[...Array(9)].map((_, i) => `<button data-i="${i}" style="background:#24453a;min-height:84px;opacity:1;font-size:34px" aria-label="Gat ${i + 1}"></button>`).join("")}</div><div class="row"><button id="ms">Start</button></div>`;
+    const holes = [...el.querySelectorAll(".simon button")]; cleanups.push(() => { clearInterval(iv); clearTimeout(tm); });
+    const pop = () => { if (cur >= 0) holes[cur].textContent = ""; let n; do { n = Math.floor(Math.random() * 9); } while (n === cur); cur = n; holes[n].textContent = "●"; holes[n].style.color = "#c9a27a";
+      clearTimeout(tm); tm = setTimeout(() => { if (run) pop(); }, Math.max(450, 950 - hit * 20)); };
+    holes.forEach(h => h.onpointerdown = () => { if (!run || +h.dataset.i !== cur) return; hit++; h.textContent = ""; cur = -1;
+      if (hit >= 20) { run = false; clearInterval(iv); clearTimeout(tm); $("#ml").textContent = "20 mollen geraakt!"; ok(); } else pop(); });
+    $("#ms").onclick = () => { hit = 0; run = true; end = performance.now() + 30000; $("#ms").hidden = true; pop();
+      iv = setInterval(() => { const l = (end - performance.now()) / 1000; $("#ml").textContent = `${hit} van 20 · ${Math.max(0, l).toFixed(0)} s`;
+        if (l <= 0) { run = false; clearInterval(iv); clearTimeout(tm); holes.forEach(h => h.textContent = ""); $("#ml").textContent = `Tijd op: ${hit} van 20`; $("#ms").hidden = false; $("#ms").textContent = "Opnieuw"; } }, 100); };
+  },
+  timer(el, ok) {
+    let t0 = 0, run = false, iv;
+    el.innerHTML = `<div class="big" id="tt">0,00 s</div><button class="pad" id="tb">Start de klok</button>`;
+    cleanups.push(() => clearInterval(iv));
+    $("#tb").onpointerdown = () => {
+      if (!run) { run = true; t0 = performance.now(); $("#tb").textContent = "STOP op 10 seconden";
+        iv = setInterval(() => { const t = (performance.now() - t0) / 1000; $("#tt").textContent = t < 3 ? t.toFixed(2).replace(".", ",") + " s" : "?? s"; }, 30); return; }
+      run = false; clearInterval(iv); const t = (performance.now() - t0) / 1000, d = Math.abs(t - 10);
+      $("#tt").textContent = t.toFixed(2).replace(".", ",") + " s";
+      if (d <= 0.3) { $("#tb").textContent = "Perfect getimed!"; $("#tb").disabled = true; ok(); }
+      else $("#tb").textContent = `${d.toFixed(2).replace(".", ",")} s ${t < 10 ? "te vroeg" : "te laat"} - tik om opnieuw te starten`;
+    };
+  },
+  volg(el, ok) {
+    let next = 1, run = false, end, iv;
+    const nums = [...Array(16)].map((_, i) => i + 1).sort(() => Math.random() - .5);
+    el.innerHTML = `<p class="small mut" id="vl">Tik 1 tot 16 · 25 s</p><div class="simon" style="grid-template-columns:repeat(4,1fr)">${nums.map(n => `<button data-n="${n}" style="background:#24453a;color:var(--ink);opacity:1;min-height:64px;font:22px Bungee,sans-serif">${n}</button>`).join("")}</div><div class="row"><button id="vs">Start</button></div>`;
+    const bs = [...el.querySelectorAll("[data-n]")]; bs.forEach(b => b.style.visibility = "hidden"); cleanups.push(() => clearInterval(iv));
+    const reset = () => { next = 1; bs.forEach(b => { b.style.background = "#24453a"; b.style.visibility = "visible"; }); };
+    bs.forEach(b => b.onpointerdown = () => { if (!run) return; if (+b.dataset.n === next) { b.style.background = "#46c46e"; next++;
+        if (next > 16) { run = false; clearInterval(iv); $("#vl").textContent = "Alle 16 in volgorde!"; ok(); } }
+      else { b.style.background = "#e5484d"; setTimeout(() => { if (+b.dataset.n >= next) b.style.background = "#24453a"; }, 300); } });
+    $("#vs").onclick = () => { reset(); run = true; end = performance.now() + 25000; $("#vs").hidden = true;
+      iv = setInterval(() => { const l = (end - performance.now()) / 1000; $("#vl").textContent = `Volgende: ${Math.min(next, 16)} · ${Math.max(0, l).toFixed(0)} s`;
+        if (l <= 0) { run = false; clearInterval(iv); $("#vl").textContent = `Tijd op, je zat aan ${next}`; $("#vs").hidden = false; $("#vs").textContent = "Opnieuw"; } }, 100); };
+  },
   bal(el, ok) {
     el.innerHTML = `<canvas id="bc" height="360"></canvas><div class="row"><button id="bs">Start</button><span class="mut" id="bt" style="align-self:center"></span></div>`;
     const cv = $("#bc"), g = cv.getContext("2d"); let W, H, ball, stars, holes, ax = 0, ay = 0, touch = null, raf, end, run = false, got;
@@ -493,7 +538,7 @@ function openIntro() {
   openSheet(`<h2>Hallo speurder${CONFIG.naam ? " " + esc(CONFIG.naam) : ""}!</h2>
     <p>${esc(CONFIG.van[0].toUpperCase() + CONFIG.van.slice(1))} heeft een kist met geld verstopt achter een cijferslot. Jij moet de code kraken.</p>
     <p><b>Zo werkt het:</b></p>
-    <p>Kies zelf welke opdrachten je doet: buiten in Rollegem, foto's, spelletjes, breinbrekers of iets met familie. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
+    <p>Kies zelf welke opdrachten je doet: buiten in Rollegem, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
     <p>Heb je ${eu(POT)}? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
     <p class="small mut">Je foto's blijven op je eigen gsm. De app kijkt alleen wat erop staat. Ga niet alleen in het donker op pad en let op het verkeer.</p>
     <div class="row"><button id="go">Start de zoektocht</button></div>`);
