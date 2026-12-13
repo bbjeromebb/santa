@@ -19,7 +19,8 @@ button.sec{background:var(--bg2);color:var(--ink);border:2px solid var(--line)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.45}
 input,textarea{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0a2a20;color:var(--ink)}
-.mut{color:var(--mut)}.small{font-size:14px}
+.mut{color:var(--mut)}
+[hidden]{display:none!important}.small{font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -296,12 +297,12 @@ function taskFoto(t, b) {
   let fails = 0;
   b.innerHTML = `<p class="small mut">Tip: neem de foto eerst met je camera-app, dan blijft hij in je galerij bewaard. Kies hem daarna hier.${t.gps ? " Zet je locatie aan: de app controleert of je ter plaatse bent." : ""}</p>
     <input type="file" id="fi" accept="image/*" hidden><div class="row"><button id="fb">Kies of maak foto</button><button class="sec" id="fr" hidden>Herkent het niet? Toon het later aan ${esc(CONFIG.van)}</button></div>
-    <img class="thumb" id="ft" hidden alt="Jouw foto"><div class="prog" id="fp" hidden><i></i></div>`;
+    <img class="thumb" id="ft" hidden alt=""><div class="prog" id="fp" hidden><i></i></div>`;
   $("#fb").onclick = () => $("#fi").click();
   $("#fr").onclick = () => { win(t, "check"); $("#tmsg").innerHTML = `Bewaard. Toon deze foto later aan ${esc(CONFIG.van)}. Het geld telt al mee.`; };
   $("#fi").onchange = async () => {
     const f = $("#fi").files[0]; if (!f) return; const m = $("#tmsg");
-    const img = $("#ft"); img.src = URL.createObjectURL(f); img.hidden = false; $("#fb").disabled = true;
+    const img = $("#ft"); img.onerror = () => { img.hidden = true; }; img.onload = () => { img.hidden = false; }; img.src = URL.createObjectURL(f); $("#fb").disabled = true;
     const fail = txt => { fails++; m.className = "msg bad"; m.textContent = txt; $("#fb").disabled = false; $("#fb").textContent = "Nieuwe foto"; if (fails >= 1) $("#fr").hidden = false; };
     try {
       if (t.gps) {
