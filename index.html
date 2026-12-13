@@ -200,6 +200,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const raw = () => TASKS.reduce((a, t) => a + (S.done[t.id] ? t.eur : 0), 0);
 const earned = () => Math.min(POT, raw());
 const total = () => earned() + (S.final ? FINAL : 0);
+const missingCats = () => Object.keys(CATS).filter(c => !TASKS.some(t => t.cat === c && S.done[t.id]));
+const unlocked = () => earned() >= POT && !missingCats().length;
+const catLine = () => Object.entries(CATS).map(([k, v]) => `<span style="white-space:nowrap;margin-right:10px"><span class="cat-tag" style="background:${v[1]}"></span>${v[0]} ${missingCats().includes(k) ? '<span class="mut">nog niet</span>' : '<b style="color:var(--gold)">✓</b>'}</span>`).join("");
 const revealed = () => { const e = earned(); let n = 0; for (let i = 1; i <= N; i++) if (e >= POT * i / N) n = i; return n; };
 
 /* herstelcode: elke opdracht 0/1/2 + eindopdracht, base36 + controleteken */
@@ -253,15 +256,15 @@ function renderHome() {
   const next = r < N ? `Nog ${eu(POT * (r + 1) / N - e)} tot het volgende cijfer van de kluiscode.` : "Je hebt alle cijfers. De eindopdracht wacht.";
   const list = TASKS.filter(t => filter === "alle" || t.cat === filter);
   $("#app").innerHTML = `
-    <div class="hero"><h2>${e >= POT ? "Pot vol!" : "Verzamel " + eu(POT)}</h2>
-      <p style="margin:0">${e >= POT ? `Je hebt ${eu(POT)} verdiend. Open nu de kluis voor de laatste ${eu(FINAL)}.` : `Kies zelf welke opdrachten je doet. Elke opdracht levert geld op, en bij elke ${eu(POT / N)} krijg je een cijfer van de kluiscode. ${next}`}</p></div>
+    <div class="hero"><h2>${unlocked() ? "Kluis ontgrendeld!" : e >= POT ? "Pot vol!" : "Verzamel " + eu(POT)}</h2>
+      <p style="margin:0">${unlocked() ? `Je hebt ${eu(POT)} verdiend en elke soort opdracht gedaan. Open nu de kluis voor de laatste ${eu(FINAL)}.` : e >= POT ? `Je hebt ${eu(POT)} verdiend. De kluis gaat pas open als je uit elke categorie minstens één opdracht gedaan hebt. Die opdrachten leveren geen geld meer op, maar je hebt ze nodig voor de kluis.` : `Kies zelf welke opdrachten je doet. Elke opdracht levert geld op, en bij elke ${eu(POT / N)} krijg je een cijfer van de kluiscode. ${next}`}</p><p class="small" style="margin:8px 0 0">Voor de kluis: één opdracht per soort. ${catLine()}</p></div>
     <div class="chips" role="group" aria-label="Filter">${[["alle", "Alle"], ...Object.entries(CATS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
     <div class="grid">
       ${list.map(t => { const st = S.done[t.id]; return `<button class="card ${st === "ok" ? "ok" : st === "check" ? "chk" : ""}" data-t="${t.id}">
         <span class="val">${eu(t.eur)}</span><span class="cat"><span class="cat-tag" style="background:${CATS[t.cat][1]}"></span>${CATS[t.cat][0]}</span>
         <h3>${esc(t.t)}</h3><span class="st">${st === "ok" ? "✓ Gedaan" : st === "check" ? "✓ Te tonen aan " + esc(CONFIG.van) : "Open"}</span></button>`; }).join("")}
-      <button class="card final ${e >= POT ? "" : "locked"}" data-final="1"><span class="val">${eu(FINAL)}</span><span class="cat">Eindopdracht</span>
-        <h3>Open de kluis</h3><span class="st">${S.final ? "✓ Kluis open" : e >= POT ? "Ontgrendeld" : "Op slot tot " + eu(POT)}</span></button>
+      <button class="card final ${unlocked() ? "" : "locked"}" data-final="1"><span class="val">${eu(FINAL)}</span><span class="cat">Eindopdracht</span>
+        <h3>Open de kluis</h3><span class="st">${S.final ? "✓ Kluis open" : unlocked() ? "Ontgrendeld" : e < POT ? "Op slot tot " + eu(POT) + " en één opdracht per soort" : "Op slot: nog " + missingCats().map(c => CATS[c][0]).join(", ")}</span></button>
     </div>`;
   $("#app").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; renderHome(); });
   $("#app").querySelectorAll("[data-t]").forEach(b => b.onclick = () => openTask(TASKS.find(t => t.id === b.dataset.t)));
@@ -282,7 +285,7 @@ function win(t, status = "ok") {
   S.done[t.id] = status; save(); renderHead();
   const m = $("#tmsg"); const full = raw() - (first ? t.eur : 0) >= POT;
   if (m) { m.className = "msg good"; m.innerHTML = `<b>Gelukt!</b> ${full ? "De pot zat al vol, maar goed gedaan." : `+${eu(t.eur)}.`} ${revealed() > before ? "<br><b>Nieuw cijfer van de kluiscode!</b> Kijk bovenaan." : ""}`; }
-  if (revealed() > before || earned() >= POT) confetti();
+  if (revealed() > before || unlocked()) confetti();
   const b = $("#tdone"); if (b) b.hidden = false;
 }
 
@@ -520,7 +523,8 @@ const GAMES = {
 
 /* ---------- eindopdracht ---------- */
 function openFinal() {
-  if (earned() < POT) { openSheet(`<h2>Op slot</h2><p>De kluis gaat pas open als je ${eu(POT)} verzameld hebt. Je hebt nu ${eu(earned())}.</p>`); return; }
+  if (!unlocked()) { openSheet(`<h2>Op slot</h2><p>De kluis gaat pas open als je ${eu(POT)} verzameld hebt én uit elke soort minstens één opdracht gedaan hebt.</p>
+    <p>Geld: ${eu(earned())} van ${eu(POT)} ${earned() >= POT ? '<b style="color:var(--gold)">✓</b>' : ""}</p><p>${catLine()}</p>`); return; }
   const cols = [...Array(N).keys()].map(i => RAINBOW[i % 6]);
   const val = Array(N).fill(0); let tries = 0;
   openSheet(`<h2>Open de kluis</h2>
@@ -572,7 +576,7 @@ function openIntro() {
     <p>${esc(CONFIG.van[0].toUpperCase() + CONFIG.van.slice(1))} heeft een kist met geld verstopt achter een cijferslot. Jij moet de code kraken.</p>
     <p><b>Zo werkt het:</b></p>
     <p>Kies zelf welke opdrachten je doet: buiten in Rollegem, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
-    <p>Heb je ${eu(POT)}? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
+    <p>Heb je ${eu(POT)} én minstens één opdracht van elke soort gedaan (${Object.values(CATS).map(c => c[0].toLowerCase()).join(", ")})? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
     <p class="small mut">Je foto's blijven op je eigen gsm. De app kijkt alleen wat erop staat. Ga niet alleen in het donker op pad en let op het verkeer.</p>
     <div class="row"><button id="go">Start de zoektocht</button></div>`);
   $("#go").onclick = () => { S.seen = true; save(); closeSheet(); };
