@@ -575,7 +575,7 @@ function openIntro() {
   openSheet(`<h2>Hallo speurder${CONFIG.naam ? " " + esc(CONFIG.naam) : ""}!</h2>
     <p>${esc(CONFIG.van[0].toUpperCase() + CONFIG.van.slice(1))} heeft een kist met geld verstopt achter een cijferslot. Jij moet de code kraken.</p>
     <p><b>Zo werkt het:</b></p>
-    <p>Kies zelf welke opdrachten je doet: buiten in Rollegem, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
+    <p>Kies zelf welke opdrachten je doet: buiten, foto's, spelletjes, of breinbrekers. Elke opdracht levert ${eu(Math.min(...TASKS.map(t => t.eur)))} tot ${eu(Math.max(...TASKS.map(t => t.eur)))} op. Bij elke ${eu(POT / N)} krijg je één cijfer van de kluiscode.</p>
     <p>Heb je ${eu(POT)} én minstens één opdracht van elke soort gedaan (${Object.values(CATS).map(c => c[0].toLowerCase()).join(", ")})? Dan open je de kluis in de eindopdracht voor de laatste ${eu(FINAL)}. Samen ${eu(POT + FINAL)}.</p>
     <p class="small mut">Je foto's blijven op je eigen gsm. De app kijkt alleen wat erop staat. Ga niet alleen in het donker op pad en let op het verkeer.</p>
     <div class="row"><button id="go">Start de zoektocht</button></div>`);
