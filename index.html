@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>De kluis van Rollegem</title>
+<title>De Kluis</title>
 <meta name="description" content="Zoektocht met opdrachten in Rollegem en minigames. Verzamel geld en de cijfers van de kluiscode.">
 <!-- Speurder, als je dit leest: je kijkt verder dan het scherm. Het geheime woord is SPEURNEUS. -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,7 @@ header{position:sticky;top:0;z-index:5;background:linear-gradient(#0a2c21,#0c332
 </style>
 <header>
   <div class="top">
-    <h1 id="logo">De kluis van <span>Rollegem</span></h1>
+    <h1 id="logo">De <span>Kluis</span></h1>
     <div class="wallet"><b id="eur">€0</b><div class="small mut" id="tot">van €25</div></div>
     <button class="sec" id="menuBtn" aria-label="Menu">Menu</button>
   </div>
@@ -241,7 +241,7 @@ function loadCode(code) {
 const proofSig = c => cyrb("bewijs-" + c, 11).slice(-4).toUpperCase();
 const proofCode = () => { const c = stateCode(); return c + "-" + proofSig(c); };
 function shareProof(msgEl) {
-  const txt = `${S.final ? "De kluis van Rollegem is open!" : "Mijn voortgang in De kluis van Rollegem"}: ${eu(total())}. Bewijscode: ${proofCode()}`;
+  const txt = `${S.final ? "De Kluis is open!" : "Mijn voortgang in De Kluis"}: ${eu(total())}. Bewijscode: ${proofCode()}`;
   if (navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
   location.href = "https://wa.me/?text=" + encodeURIComponent(txt);
 }
