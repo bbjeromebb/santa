@@ -178,9 +178,10 @@ const KEY = "kluis-rollegem-v1", CFGKEY = "kluis-rollegem-cfg";
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))));
 try { const q = new URLSearchParams(location.search).get("c"); if (q) { localStorage.setItem(CFGKEY, JSON.stringify(b64d(q))); history.replaceState(null, "", location.pathname + location.hash); } } catch {}
-let OFF = new Set(), EXTRA = [];
+let OFF = new Set(), EXTRA = [], REWARD_ENC = "";
 try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) { if (typeof j.naam === "string") CONFIG.naam = j.naam.slice(0, 40); if (j.van) CONFIG.van = String(j.van).slice(0, 40); if (+j.bedrag >= 5) CONFIG.bedrag = Math.min(1000, Math.round(+j.bedrag)); if (typeof j.k === "string" && /^\d{3,6}$/.test(decCode(j.k))) CONFIG.kluis = j.k; } } catch {}
 try { const j = JSON.parse(localStorage.getItem(CFGKEY)); if (j) {
+  if (typeof j.r === "string") REWARD_ENC = j.r.slice(0, 2000);
   if (Array.isArray(j.off)) OFF = new Set(j.off.filter(x => typeof x === "string"));
   if (Array.isArray(j.extra)) EXTRA = j.extra.filter(x => x && x.id && x.t && x.d && Array.isArray(x.ans) && x.ans.length).slice(0, 30).map(x => ({ id: String(x.id).slice(0, 20), t: String(x.t).slice(0, 40), d: String(x.d).slice(0, 400), ans: x.ans.map(String).slice(0, 5), w: [1, 2, 3].includes(+x.w) ? +x.w : 1, cat: x.cat === "buiten" ? "buiten" : "brein",
     place: x.place && isFinite(+x.place.lat) && isFinite(+x.place.lon) ? { lat: +x.place.lat, lon: +x.place.lon, straal: Math.min(2000, Math.max(30, +x.place.straal || 150)) } : null })).filter(x => x.cat !== "buiten" || x.place);
@@ -245,6 +246,14 @@ function shareProof(msgEl) {
   if (navigator.share) { navigator.share({ text: txt }).catch(() => {}); return; }
   location.href = "https://wa.me/?text=" + encodeURIComponent(txt);
 }
+/* digitale beloning: versleuteld met de kluiscode, zodat ze niet leesbaar in de link staat */
+const keyByte = (key, i) => parseInt(cyrb(key + "|beloning|" + i, 13), 36) % 256;
+const encReward = (obj, code) => { const t = unescape(encodeURIComponent(JSON.stringify(obj))); let o = ""; for (let i = 0; i < t.length; i++) o += String.fromCharCode(t.charCodeAt(i) ^ keyByte(code, i)); return btoa(o); };
+const decReward = (enc, code) => { try { if (!enc) return null; const t = atob(enc); let o = ""; for (let i = 0; i < t.length; i++) o += String.fromCharCode(t.charCodeAt(i) ^ keyByte(code, i)); const r = JSON.parse(decodeURIComponent(escape(o))); return r && r.c ? r : null; } catch { return null; } };
+const rewardBlock = r => `<div style="background:#0a2a20;border:2px solid var(--gold);border-radius:16px;padding:14px;margin:12px 0">
+  <p class="small mut" style="margin:0">Jouw digitale code</p><div class="big" style="font-size:clamp(20px,6vw,30px);word-break:break-all;user-select:all">${esc(r.c)}</div>
+  ${r.u ? `<p style="margin:0 0 8px;white-space:pre-wrap">${esc(r.u)}</p>` : ""}<div class="row"><button class="sec" id="rcp">Kopieer code</button></div></div>`;
+const bindReward = r => { const b = $("#rcp"); if (b) b.onclick = async () => { try { await navigator.clipboard.writeText(r.c); b.textContent = "Gekopieerd"; } catch { b.textContent = "Selecteer en kopieer de code hierboven"; } }; };
 const proofBlock = () => `<div class="big" style="font-size:22px;word-break:break-all">${proofCode()}</div>
   <div class="row"><button id="sp">Stuur naar ${esc(CONFIG.van)}</button><button class="sec" id="cpp">Kopieer</button></div>`;
 function bindProof() {
@@ -551,13 +560,15 @@ function openFinal() {
   $("#wh").querySelectorAll("[data-d]").forEach(b => b.onclick = () => { val[b.dataset.d] = (val[b.dataset.d] + 9) % 10; show(); });
   $("#fo").onclick = () => {
     if (val.join("") === CODE) {
+      const reward = decReward(REWARD_ENC, CODE);
       S.final = true; save(); renderHead(); confetti(true);
       $("#panel").innerHTML = `<button class="x sec" id="xBtn" aria-label="Sluiten">✕</button><h2>De kluis is open!</h2>
         <div class="big">${eu(POT + FINAL)}</div><p>Proficiat${CONFIG.naam ? ", " + esc(CONFIG.naam) : ""}! Je hebt alles verzameld.</p>
-        ${CONFIG.kistcodeTonen ? `<p>De echte kist van ${esc(CONFIG.van)} gaat open met dezelfde code: <b style="font-size:22px;color:var(--gold)">${CODE}</b></p>` : `<p>Stuur je bewijscode naar ${esc(CONFIG.van)}. Klopt ze, dan krijg je de echte kist.</p>`}
-        <p class="small mut">Jouw bewijscode:</p>${proofBlock()}
-        <p class="mut small">Ga ermee naar ${esc(CONFIG.van)}${Object.values(S.done).includes("check") ? " en vergeet je foto's niet om te tonen" : ""}.</p>`;
-      $("#xBtn").onclick = () => closeSheet(); bindProof();
+        ${reward ? rewardBlock(reward) + `<p class="small mut">Je vindt deze code later terug in het menu.</p>`
+          : CONFIG.kistcodeTonen ? `<p>De echte kist van ${esc(CONFIG.van)} gaat open met dezelfde code: <b style="font-size:22px;color:var(--gold)">${CODE}</b></p>` : `<p>Stuur je bewijscode naar ${esc(CONFIG.van)}. Klopt ze, dan krijg je de echte kist.</p>`}
+        <p class="small mut">Laat ${esc(CONFIG.van)} weten dat je klaar bent met je bewijscode:</p>${proofBlock()}
+        ${Object.values(S.done).includes("check") ? `<p class="mut small">Vergeet je foto's niet te tonen aan ${esc(CONFIG.van)}.</p>` : ""}`;
+      $("#xBtn").onclick = () => closeSheet(); bindProof(); if (reward) bindReward(reward);
     } else {
       tries++; $("#wh").classList.add("shake"); setTimeout(() => $("#wh")?.classList.remove("shake"), 450);
       const m = $("#tmsg"); m.className = "msg bad";
@@ -576,10 +587,11 @@ function openMenu() {
     <div class="row"><button class="sec" id="cp">Kopieer</button></div>
     <h3 style="font-size:16px;margin-top:16px">Voortgang terugzetten</h3>
     <div id="rf"><input id="ri" placeholder="Herstelcode" autocomplete="off"><div class="row"><button>Terugzetten</button></div></div>
+    ${S.final && decReward(REWARD_ENC, CODE) ? `<h3 style="font-size:16px;margin-top:16px">Jouw beloning</h3>${rewardBlock(decReward(REWARD_ENC, CODE))}` : ""}
     ${checks.length ? `<h3 style="font-size:16px;margin-top:16px">Te tonen aan ${esc(CONFIG.van)}</h3><p>${checks.map(esc).join(", ")}</p>` : ""}
     <h3 style="font-size:16px;margin-top:16px">Voortgang doorsturen</h3><p class="small mut">Laat ${esc(CONFIG.van)} zien hoe ver je staat.</p>${proofBlock()}
     <div class="msg" id="tmsg"></div><div class="row"><button class="sec" id="ib">Uitleg opnieuw tonen</button></div>`);
-  bindProof();
+  bindProof(); if (S.final && decReward(REWARD_ENC, CODE)) bindReward(decReward(REWARD_ENC, CODE));
   $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(stateCode()); $("#tmsg").textContent = "Gekopieerd."; } catch { $("#tmsg").textContent = "Kopiëren lukt niet, schrijf de code over."; } };
   $("#rf").onsubmit = e => { e.preventDefault(); const m = $("#tmsg"); if (loadCode($("#ri").value)) { m.className = "msg good"; m.textContent = "Voortgang teruggezet."; renderHead(); $("#hc").textContent = stateCode(); } else { m.className = "msg bad"; m.textContent = "Deze code klopt niet."; } };
   bindForm("#rf");
@@ -606,6 +618,9 @@ function openBeheer() {
     <label class="small" for="sv" style="display:block;margin-top:8px">Aanspreektitel van de gever (zoals hij in zinnen komt: "toon het aan ...")</label><input id="sv" value="${esc(CONFIG.van)}" placeholder="bv. je nonkel, peter Bram, tante Els" maxlength="40">
     <label class="small" for="sb" style="display:block;margin-top:8px">Totaalbedrag in euro</label><input id="sb" type="number" inputmode="numeric" min="5" max="1000" step="1" value="${TOTAL}">
     <label class="small" for="sk" style="display:block;margin-top:8px">Kluiscode = code van het echte cijferslot (3 tot 6 cijfers)</label><input id="sk" inputmode="numeric" maxlength="6" value="${CODE}">
+    <h3 style="font-size:16px;margin-top:16px">Beloning bij het openen van de kluis</h3>
+    <label class="small" for="rc">Digitale code (bv. code van een cadeaubon). Leeg laten = geen digitale code.</label><input id="rc" maxlength="120" autocomplete="off" value="${esc((decReward(REWARD_ENC, CODE) || {}).c || "")}">
+    <label class="small" for="ru" style="display:block;margin-top:8px">Uitleg bij de code</label><textarea id="ru" rows="3" maxlength="400" placeholder="bv. Dit is een cadeaubon van €25 bij Fnac. Je kunt hem online gebruiken op fnac.be.">${esc((decReward(REWARD_ENC, CODE) || {}).u || "")}</textarea>
     <h3 style="font-size:16px;margin-top:16px">Opdrachten aan of uit</h3>
     <p class="small mut" style="margin:4px 0">Per locatie in één keer:</p>
     ${Object.entries(LOCS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-loc="${k}"><b>Alle opdrachten in ${esc(v[0])}</b></label>`).join("")}
@@ -642,13 +657,14 @@ function openBeheer() {
     draft.push({ id: "x" + Date.now().toString(36), t, d, ans: [...new Set(a.map(v => cyrb(v)))], w: +$("#xw").value, cat, place }); $("#xt").value = $("#xd").value = $("#xa").value = ""; drawExtra(); preview(); };
   $("#xc").onchange = () => { $("#xloc").hidden = $("#xc").value !== "buiten"; };
   $("#xme").onclick = async () => { $("#xme").textContent = "Zoeken..."; try { const c = await where(); $("#xl").value = c.latitude.toFixed(6) + ", " + c.longitude.toFixed(6); $("#xme").textContent = `Gevonden (nauwkeurigheid ${Math.round(c.accuracy)} m)`; } catch { $("#xme").textContent = "Geen locatie - plak de coördinaten"; } };
-  const cfgNow = () => ({ off: tks.filter(x => !x.checked).map(x => x.dataset.tk), extra: draft, k: encCode(/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE), naam: $("#sn").value.trim(), van: $("#sv").value.trim() || "je nonkel", bedrag: Math.min(1000, Math.max(5, Math.round(+$("#sb").value || 25))) });
+  const newCode = () => /^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE;
+  const cfgNow = () => ({ r: $("#rc").value.trim() ? encReward({ c: $("#rc").value.trim(), u: $("#ru").value.trim() }, newCode()) : "", off: tks.filter(x => !x.checked).map(x => x.dataset.tk), extra: draft, k: encCode(/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : CODE), naam: $("#sn").value.trim(), van: $("#sv").value.trim() || "je nonkel", bedrag: Math.min(1000, Math.max(5, Math.round(+$("#sb").value || 25))) });
   const preview = () => { const c = cfgNow(), fin = Math.max(1, Math.round(c.bedrag * 0.2)), pot = c.bedrag - fin, act = TASKS.filter(t => !t.custom && !c.off.includes(t.id)).map(t => ({ w: t.w, cat: t.cat })).concat(draft.filter(x => !c.off.includes(x.id)).map(x => ({ w: x.w, cat: x.cat || "brein" })));
     if (!act.length) { $("#so").textContent = "Zet minstens enkele opdrachten aan."; return; }
     const f = factor(act.map(a => a.w), pot), vals = act.map(a => val(a.w, f)), leeg = Object.keys(CATS).filter(k => !act.some(a => a.cat === k));
-    $("#so").textContent = `Uitleg: "Hallo speurder${c.naam ? " " + c.naam : ""}!"\nOpdrachten: ${eu(pot)} (per opdracht ${eu(Math.min(...vals))} tot ${eu(Math.max(...vals))}, samen ${eu(vals.reduce((a, b) => a + b))})\nEindopdracht: ${eu(fin)}\nActieve opdrachten: ${act.length}${leeg.length ? "\nGeen opdrachten in: " + leeg.map(k => CATS[k][0]).join(", ") + " (die soort is dan niet nodig voor de kluis)" : ""}\nKluiscode: ${/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : "ongeldig - blijft " + CODE}`; };
-  ["#sn", "#sv", "#sb", "#sk"].forEach(k => $(k).oninput = preview); syncLoc(); drawExtra(); preview();
-  const link = location.origin + location.pathname + "?c=" + b64e({ k: CONFIG.kluis, naam: CONFIG.naam, van: CONFIG.van, bedrag: TOTAL, off: [...OFF], extra: EXTRA });
+    $("#so").textContent = `Uitleg: "Hallo speurder${c.naam ? " " + c.naam : ""}!"\nOpdrachten: ${eu(pot)} (per opdracht ${eu(Math.min(...vals))} tot ${eu(Math.max(...vals))}, samen ${eu(vals.reduce((a, b) => a + b))})\nEindopdracht: ${eu(fin)}${$("#rc").value.trim() ? " + digitale code" : ""}\nActieve opdrachten: ${act.length}${leeg.length ? "\nGeen opdrachten in: " + leeg.map(k => CATS[k][0]).join(", ") + " (die soort is dan niet nodig voor de kluis)" : ""}\nKluiscode: ${/^\d{3,6}$/.test($("#sk").value.trim()) ? $("#sk").value.trim() : "ongeldig - blijft " + CODE}`; };
+  ["#sn", "#sv", "#sb", "#sk", "#rc"].forEach(k => $(k).oninput = preview); syncLoc(); drawExtra(); preview();
+  const link = location.origin + location.pathname + "?c=" + b64e({ k: CONFIG.kluis, naam: CONFIG.naam, van: CONFIG.van, bedrag: TOTAL, off: [...OFF], extra: EXTRA, r: REWARD_ENC });
   $("#slk").textContent = link;
   $("#slc").onclick = async () => { try { await navigator.clipboard.writeText(link); $("#slc").textContent = "Gekopieerd"; } catch { $("#slc").textContent = "Kopieer de link hierboven"; } };
   $("#sls").onclick = () => { if (navigator.share) navigator.share({ text: link }).catch(() => {}); else location.href = "https://wa.me/?text=" + encodeURIComponent(link); };
